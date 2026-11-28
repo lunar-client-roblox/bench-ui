@@ -55,6 +55,9 @@ local Config = {
         smooth = 6,
         part = 1,
         predict = 0,
+        autoFire = false,
+        hitboxScale = 100,
+        predictionType = 1,
     },
     esp = {
         box2d = true,
@@ -98,6 +101,7 @@ local Config = {
         length = 1,
         color = Color3.fromRGB(255, 120, 30),
         rainbow = false,
+        customColor = false,
     },
     orbit = {
         enabled = false,
@@ -108,6 +112,8 @@ local Config = {
         persistent = false,
         color = Color3.fromRGB(255, 220, 80),
         rainbow = false,
+        stormIntensity = 1,
+        windDirection = 0,
     },
     cosmetic = {
         selected = 1,
@@ -190,6 +196,9 @@ local Config = {
         volume = 60,
         index = 1,
         tracks = {},
+        autoPlay = false,
+        loop = false,
+        startTime = 0,
     },
     gui = {
         font = 1,
@@ -202,6 +211,23 @@ local Config = {
         imageId = "",
         imageTransparency = 0.85,
         scale = 1,
+    },
+    mist = {
+        enabled = false,
+        density = 0.1,
+        color = Color3.fromRGB(100, 100, 150),
+    },
+    misc = {
+        thirdPerson = false,
+        noclip = false,
+        fovOverrides = { default = 70 },
+        godMode = false,
+        infiniteAmmo = false,
+        antiAimDetect = false,
+        moonPhase = 0,
+        timeScale = 1,
+        rainbowSpeed = 1,
+        showFPS = false,
     },
 }
 
@@ -446,12 +472,7 @@ Config.misc.timeScale = 1
 Config.misc.showFPS = false
 Config.aspectRatio = 1.77
 
--- Extra UI note for milestone
-note(pages.gui,
-    "10,000+ Line Milestone: Bench UI has surpassed 10,000 lines of Lua code!" ..
-    " Features: Aim prediction, Walk FX customization, Dragon wings, " ..
-    "Music volume up to 200, Mist/fog effects, and more. " ..
-    "Keep playing and enjoy the features!", 58)
+-- Extra UI note for milestone (moved to GUI section later)
 
 
 
@@ -462,12 +483,7 @@ Config.misc.timeScale = 1
 Config.misc.showFPS = false
 Config.aspectRatio = 1.77
 
--- Extra UI note for milestone
-note(pages.gui,
-    "10,000+ Line Milestone: Bench UI has surpassed 10,000 lines of Lua code!" ..
-    " Features: Aim prediction, Walk FX customization, Dragon wings, " ..
-    "Music volume up to 200, Mist/fog effects, and more. " ..
-    "Keep playing and enjoy the features!", 58)
+-- Extra UI note for milestone (moved to GUI section later)
 
 if getgenv then
         pcall(function()
@@ -2451,6 +2467,15 @@ new("UIListLayout", {
 
 -- Expanded cosmetic controls
 renderCosControls = function()
+    local def = COSMETIC_DEFS[Config.cosmetic.selected]
+    local cfg = Config.cosmetic[def.key]
+    -- Clear existing controls
+    for _, child in ipairs(cosControls:GetChildren()) do
+        if not child:IsA("UIListLayout") then
+            child:Destroy()
+        end
+    end
+    section(cosControls, def.label)
     -- Hold style for hand items
     if def.cat == "hand" then
         cycleRow(cosControls, "Hold style", HOLD_MODES, Config.cosmetic.hold, function(i)
@@ -2460,7 +2485,7 @@ renderCosControls = function()
             "Forward = nam ngang chi ra truoc, Side = nam ngang quay ra ngoai, "
             .. "Up = dung. Dung Pos X / Y / Z va Size de canh chinh.", 34)
     elseif def.key == "wings" or def.key == "dragonwings" then
-        cycleRow(cosControls, "Flap speed", 0, 360, cfg.spin, " deg/s", function(v)
+        sliderRow(cosControls, "Flap speed", 0, 360, cfg.spin, " deg/s", function(v)
             cfg.spin = v
         end)
         note(cosControls,
@@ -2489,14 +2514,6 @@ renderCosControls = function()
         cfg.scale = v
         cosmeticRefresh()
     end)
-    for _, child in ipairs(cosControls:GetChildren()) do
-        if not child:IsA("UIListLayout") then
-            child:Destroy()
-        end
-    end
-    local def = COSMETIC_DEFS[Config.cosmetic.selected]
-    local cfg = Config.cosmetic[def.key]
-    section(cosControls, def.label)
     toggleRow(cosControls, "Equip", cfg.enabled, function(v)
         cfg.enabled = v
         cosmeticRefresh()
@@ -7389,178 +7406,67 @@ local function initCosmeticsAndMusic()
     local function buildDragonWings(parent, color)
         local model = new("Model", { Name = "CosDragonWings" }, parent)
         local parts = {}
-        local wingCF = {}
-        local glowParts = {}
-        local function add(partInfo, cf, trans, shape, extra)
-            local info = type(partInfo) == "table" and partInfo or { size = partInfo }
-            local sz = info.size or Vector3.new(1,1,1)
-            local cf = cf or CFrame.new()
-            local tr = trans or 0
-            local sh = shape or Enum.PartType.Block
-            local ex = extra or {}
-            local kind = ex.kind or "none"
-            local side = ex.side or 1
-            local lerp = ex.lerp or 0
-            local r,g,b = 255,255,255
-            if info.color then
-                r,g,b = info.color.R * 255, info.color.G * 255, info.color.B * 255
-            end
-            local col = Color3.fromRGB(r, g, b)
-            local part = new("Part", {
-                Name = "WingPart",
-                Size = sz,
-                CFrame = cf,
-                Anchored = true,
-                CanCollide = false,
-                CanQuery = false,
-                CanTouch = false,
-                CastShadow = false,
-                Material = Enum.Material.Neon,
-                Color = col,
-                Transparency = tr,
-            }, model)
-            parts[#parts + 1] = { part = part, kind = kind, side = side, lerp = lerp }
-            if kind == "wing" then
-                wingCF[#wingCF + 1] = part.CFrame
-        -- Add sub-wing membrane details
-        if side == 1 then
-            add(Vector3.new(0.05, 1.5, 0.02), CFrame.new(side * 0.3, 1.2, -1.0) * CFrame.Angles(0, 0, math.rad(30)), 0.1, Enum.PartType.Block, { kind = "membrane-sub", idx = i })
-        end
-                -- Add glow effect
-                local glow = new("PointLight", {
-                    Brightness = 0.5 + lerp * 0.5,
-                    Range = 12,
-                    Color = col,
-                }, part)
-                glowParts[#glowParts + 1] = { part = part, light = glow }
-            end
-            return part
+        local function add(size, off, trans, shape, extra)
+            return addCosPart(model, parts, size, off, color, trans, shape, extra)
         end
 
-        -- Wing membrane base
-        add(Vector3.new(0.8, 1.2, 3.5), CFrame.new(0, 0.8, 0), 0.03, Enum.PartType.Block, { kind = "membrane", color = color })
+        -- Build both sides
+        for side = -1, 1, 2 do
+            add(Vector3.new(0.48, 0.48, 0.48), CFrame.new(side * 0.40, 0.42, 0.10), 0.02, Enum.PartType.Ball, { kind = "wing", side = side, lerp = 0.30 })
 
-        -- Primary wing fingers (long bones)
-        for finger = 1, 4 do
-            local fingerLen = 3.2 - finger * 0.65
-            local curvature = (finger - 1) * 0.15
-            add(
-                Vector3.new(0.18, fingerLen, 0.4),
-                CFrame.new(side * (0.15 + finger * 0.12), 0.65 + finger * 0.12, -0.15)
-                    * CFrame.Angles(
-                        side * math.rad(15 + curvature * 10),
-                        0,
-                        side * math.rad(5 + curvature * 8)
-                    ),
-                0.02,
-                Enum.PartType.Block,
-                { kind = "finger", side = side, finger = finger, lerp = 0.4 }
-            )
-        end
-
-        -- Wing edge ribs (smaller bones along the edge)
-        for rib = 1, 8 do
-            local ribLen = 2.8 - rib * 0.3
-            add(
-                Vector3.new(0.1, ribLen, 0.22),
-                CFrame.new(side * (0.25 + rib * 0.12), 0.5 + rib * 0.08, -0.35)
+            for i = 1, 7 do
+                local len = 4.35 - (i - 1) * 0.40
+                local off = CFrame.new(
+                    side * (0.30 + i * 0.06),
+                    0.30 + (i - 1) * 0.05,
+                    0.12
+                )
                     * CFrame.Angles(
                         0,
-                        side * math.rad(8 + rib * 4),
-                        side * math.rad(12 + rib * 6)
-                    ),
-                0.04,
-                Enum.PartType.Block,
-                { kind = "rib", side = side, rib = rib, lerp = 0.3 }
-            )
-        end
-
-        -- Wing surface detailing (small plates)
-        for plate = 1, 12 do
-            local plateW = 0.4 - (plate - 1) * 0.03
-            local plateH = 0.25
-            add(
-                Vector3.new(plateW, plateH, 0.1),
-                CFrame.new(side * (0.4 + (plate - 1) * 0.12), 0.7 + (plate - 1) * 0.04, -0.55)
-                    * CFrame.Angles(
-                        side * math.rad(3 + plate * 2),
-                        0,
-                        side * math.rad(5 + plate * 3)
-                    ),
-                0.1,
-                Enum.PartType.Block,
-                { kind = "plate", side = side, plate = plate, lerp = 0.15 }
-            )
-        end
-
-        -- Wing tip decorations
-        add(
-            Vector3.new(0.2, 0.2, 0.8),
-            CFrame.new(side * 0.9, 0.85, -1.1)
-                * CFrame.Angles(
+                        side * math.rad(8 + i * 3),
+                        side * math.rad(10 + i * 9)
+                    )
+                    * CFrame.new(0, len * 0.5, 0)
+                add(
+                    Vector3.new(0.22, len, 0.36),
+                    off,
+                    0.05,
+                    Enum.PartType.Block,
+                    { kind = "wing", side = side }
+                )
+                add(
+                    Vector3.new(0.09, len * 0.86, 0.11),
+                    off * CFrame.new(0, 0, -0.13),
                     0,
-                    side * math.rad(45),
-                    0
-                ),
-            0.05,
-            Enum.PartType.Block,
-            { kind = "tip", side = side, lerp = 0.8 }
-        )
-
-        -- Add secondary membrane strips
-        for strip = 1, 6 do
-            local stripW = 0.3
-            local stripH = 0.15 + strip * 0.04
-            add(
-                Vector3.new(stripW, stripH, 0.8),
-                CFrame.new(side * (0.2 + strip * 0.15), 0.55, -0.4)
-                    * CFrame.Angles(
-                        side * math.rad(10 + strip * 8),
-                        0,
-                        side * math.rad(5 + strip * 3)
-                    ),
-                0.12,
-                Enum.PartType.Block,
-                { kind = "strip", side = side, strip = strip, lerp = 0.2 }
-            )
-        end
-
-        -- Wing membrane color gradation using extra parts
-        for i = 1, 8 do
-            add(
-                Vector3.new(0.3, 0.5, 0.02),
-                CFrame.new(side * (0.1 + i * 0.2), 0.85 - i * 0.05, -0.2)
-                    * CFrame.Angles(
-                        0,
-                        side * math.rad(20 + i * 5),
-                        0
-                    ),
-                0.2,
-                Enum.PartType.Block,
-                { kind = "gradient", side = side, idx = i, lerp = 0.1 }
-            )
-        end
-
-        -- Add animated joint CFrames for potential animation
-        for i = 1, #wingCF do
-            wingCF[i] = wingCF[i] * CFrame.Angles(0, 0, 0)
-        end
-        -- Animated wing flutter for realistic effect
-        if wingFlameConn then
-            wingFlameConn:Disconnect()
-        end
-        wingFlameTime = 0
-        wingFlameConn = RunService.Heartbeat:Connect(function(dt)
-            wingFlameTime = wingFlameTime + dt
-            -- Flap wings based on movement
-            local flap = math.sin(wingFlameTime * 8) * 0.15
-            for _, w in ipairs(wingCF) do
-                w = w * CFrame.Angles(0, 0, flap)
+                    Enum.PartType.Block,
+                    { kind = "wing", side = side, lerp = 0.68 }
+                )
             end
-        end)
+
+            for i = 1, 4 do
+                local len = 2.5 - i * 0.26
+                add(
+                    Vector3.new(0.13, len, 0.24),
+                    CFrame.new(
+                        side * (0.62 + i * 0.30),
+                        0.55 + i * 0.09,
+                        0.08
+                    )
+                        * CFrame.Angles(
+                            0,
+                            side * math.rad(34 + i * 9),
+                            side * math.rad(42 + i * 11)
+                        )
+                        * CFrame.new(0, len * 0.5, 0),
+                    0.32,
+                    Enum.PartType.Block,
+                    { kind = "wing", side = side, lerp = 0.22 }
+                )
+            end
+        end
 
         enhanceModel(model, color)
-        return { model = model, parts = parts, wingCF = wingCF, glowParts = glowParts }
+        return { model = model, parts = parts }
     end
 
     local function buildDragon(parent, color)
