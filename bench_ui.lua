@@ -113,6 +113,7 @@ local Config = {
         color = Color3.fromRGB(255, 220, 80),
         rainbow = false,
         stormIntensity = 1,
+        stormAngle = 0,
         windDirection = 0,
     },
     crosshair = {
@@ -263,7 +264,7 @@ local AIM_PARTS = { "Head", "HumanoidRootPart", "UpperTorso", "LowerTorso" }
 local ESP_STYLES = { "Box", "Corners", "Box + Corners", "Gradient" }
 local SKY_NAMES = { "Aurora", "Sunset", "Galaxy", "Storm", "Nebula", "Void" }
 local WALK_MODES = { "Fire", "Rainbow", "Lightning", "Frost", "Void", "Custom" }
-local ORBIT_KINDS = { "Sparkles", "Lanterns", "Fireflies", "Storm", "Wind" }
+local ORBIT_KINDS = { "Sparkles", "Lanterns", "Fireflies", "Storm", "Wind", "Snow", "Sky Orbs" }
 
 local Theme = {}
 local function syncTheme()
@@ -6812,6 +6813,245 @@ local function spawnFirefly(base, col, scale)
     })
 end
 
+do
+local function spawnSnow(base, col, scale)
+    local model = new("Model", { Name = "BenchSnowOrb" }, fxFolder)
+    local ice = Color3.fromRGB(198, 238, 255)
+    local deep = Color3.fromRGB(120, 196, 255)
+
+    local core = fxPart(
+        model,
+        Vector3.new(1.35, 1.35, 1.35) * scale,
+        CFrame.new(base),
+        col,
+        0.08,
+        Enum.Material.Neon,
+        Enum.PartType.Ball
+    )
+    model.PrimaryPart = core
+
+    fxPart(
+        model,
+        Vector3.new(0.82, 0.82, 0.82) * scale,
+        CFrame.new(base),
+        Color3.new(1, 1, 1),
+        0.02,
+        Enum.Material.Neon,
+        Enum.PartType.Ball
+    )
+
+    -- vo bang: 3 vong nghieng
+    for i = 1, 3 do
+        fxPart(
+            model,
+            Vector3.new(0.055, 2.55, 2.55) * scale,
+            CFrame.new(base)
+                * CFrame.Angles(0, i * math.pi / 3, 0)
+                * CFrame.Angles(0, 0, math.rad(90)),
+            ice,
+            0.34,
+            Enum.Material.Neon,
+            Enum.PartType.Cylinder
+        )
+    end
+
+    -- 6 canh tuyet toa ra mat phang ngang
+    for i = 1, 6 do
+        local ang = (i - 1) * math.pi / 3
+        local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
+        local armCenter = base + dir * 1.42 * scale
+        fxPart(
+            model,
+            Vector3.new(0.075, 0.075, 1.55) * scale,
+            CFrame.lookAt(armCenter, armCenter + dir),
+            ice,
+            0.12,
+            Enum.Material.Neon,
+            Enum.PartType.Block
+        )
+        for side = -1, 1, 2 do
+            local bAng = ang + side * math.rad(42)
+            local bDir = Vector3.new(math.cos(bAng), 0, math.sin(bAng))
+            local bStart = base + dir * 1.12 * scale
+            local bCenter = bStart + bDir * 0.48 * scale
+            fxPart(
+                model,
+                Vector3.new(0.05, 0.05, 0.82) * scale,
+                CFrame.lookAt(bCenter, bCenter + bDir),
+                ice,
+                0.26,
+                Enum.Material.Neon,
+                Enum.PartType.Block
+            )
+        end
+        -- dau canh ket tinh
+        fxPart(
+            model,
+            Vector3.new(0.22, 0.22, 0.22) * scale,
+            CFrame.new(base + dir * 2.2 * scale),
+            deep,
+            0.05,
+            Enum.Material.Neon,
+            Enum.PartType.Ball
+        )
+    end
+
+    -- 8 tinh the bang huong ra ngoai
+    for i = 1, 8 do
+        local ang = (i - 1) * math.pi / 4
+        local rise = (i % 2 == 0) and 0.42 or -0.3
+        local dir = Vector3.new(math.cos(ang), rise, math.sin(ang)).Unit
+        local p = base + dir * 0.82 * scale
+        fxPart(
+            model,
+            Vector3.new(0.11, 0.11, 0.82) * scale,
+            CFrame.lookAt(p, p + dir),
+            ice,
+            0.08,
+            Enum.Material.Neon,
+            Enum.PartType.Block
+        )
+    end
+
+    new("PointLight", {
+        Brightness = 2.8,
+        Range = 16,
+        Color = col,
+    }, core)
+
+    local emitter = new("ParticleEmitter", {
+        Color = ColorSequence.new(ice, Color3.new(1, 1, 1)),
+        Size = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.22 * scale),
+            NumberSequenceKeypoint.new(0.6, 0.14 * scale),
+            NumberSequenceKeypoint.new(1, 0),
+        }),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.1),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+        Lifetime = NumberRange.new(0.9, 1.8),
+        Speed = NumberRange.new(0.2, 0.9),
+        SpreadAngle = Vector2.new(180, 180),
+        Rate = 12,
+        LightEmission = 0.8,
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+    }, core)
+
+    registerOrbit(model, base, 7 + math.random() * 2, 6, {
+        scale = scale,
+        emitter = emitter,
+    })
+end
+
+local function spawnSkyOrb(base, col, scale)
+    local model = new("Model", { Name = "BenchSkyOrb" }, fxFolder)
+    local pale = col:Lerp(Color3.new(1, 1, 1), 0.55)
+    local core = fxPart(
+        model,
+        Vector3.new(2.1, 2.1, 2.1) * scale,
+        CFrame.new(base),
+        col,
+        0.12,
+        Enum.Material.Neon,
+        Enum.PartType.Ball
+    )
+    model.PrimaryPart = core
+
+    fxPart(
+        model,
+        Vector3.new(1.35, 1.35, 1.35) * scale,
+        CFrame.new(base),
+        Color3.new(1, 1, 1),
+        0.02,
+        Enum.Material.Neon,
+        Enum.PartType.Ball
+    )
+
+    -- vong nang luong lon quanh orb
+    fxPart(
+        model,
+        Vector3.new(0.09, 5.6, 5.6) * scale,
+        CFrame.new(base) * CFrame.Angles(0, 0, math.rad(90)),
+        pale,
+        0.32,
+        Enum.Material.Neon,
+        Enum.PartType.Cylinder
+    )
+    fxPart(
+        model,
+        Vector3.new(0.06, 6.4, 6.4) * scale,
+        CFrame.new(base)
+            * CFrame.Angles(math.rad(58), 0, 0)
+            * CFrame.Angles(0, 0, math.rad(90)),
+        col,
+        0.48,
+        Enum.Material.Neon,
+        Enum.PartType.Cylinder
+    )
+    fxPart(
+        model,
+        Vector3.new(0.05, 7.2, 7.2) * scale,
+        CFrame.new(base)
+            * CFrame.Angles(0, math.rad(32), math.rad(24)),
+        col,
+        0.62,
+        Enum.Material.Neon,
+        Enum.PartType.Cylinder
+    )
+
+    -- ve tinh nho bay quanh
+    for i = 1, 5 do
+        local ang = (i - 1) * math.pi * 2 / 5
+        local r = (3.0 + (i % 2) * 0.45) * scale
+        fxPart(
+            model,
+            Vector3.new(0.34, 0.34, 0.34) * scale,
+            CFrame.new(base + Vector3.new(
+                math.cos(ang) * r,
+                math.sin(ang * 2) * 0.55 * scale,
+                math.sin(ang) * r
+            )),
+            pale,
+            0.04,
+            Enum.Material.Neon,
+            Enum.PartType.Ball
+        )
+    end
+
+    new("PointLight", {
+        Brightness = 4,
+        Range = 26,
+        Color = col,
+    }, core)
+
+    local emitter = new("ParticleEmitter", {
+        Color = ColorSequence.new(pale, col),
+        Size = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.5 * scale),
+            NumberSequenceKeypoint.new(1, 0),
+        }),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.15),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+        Lifetime = NumberRange.new(1.2, 2.4),
+        Speed = NumberRange.new(0.4, 1.6),
+        SpreadAngle = Vector2.new(180, 180),
+        Rate = 9,
+        LightEmission = 1,
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+    }, core)
+
+    registerOrbit(model, base, 10 + math.random() * 3, 7, {
+        scale = scale,
+        emitter = emitter,
+    })
+end
+ui.spawnSnow = spawnSnow
+ui.spawnSkyOrb = spawnSkyOrb
+end
+
 local function updateOrbit(dt)
     dt = dt or 0.016
     local now = tick()
@@ -6846,7 +7086,8 @@ local function updateOrbit(dt)
                         radius * 1.6
                     )
                     entity.orbitAngle = math.atan2(rel.Z, rel.X)
-                    entity.orbitY = math.clamp(rel.Y, -3, 3)
+                    local maxY = (entity.kind == 6 or entity.kind == 7) and 40 or 3
+                    entity.orbitY = math.clamp(rel.Y, -3, maxY)
                     entity.orbitSpeed = 0.12 + math.random() * 0.22
                 end
                 local angle = entity.orbitAngle + now * entity.orbitSpeed
@@ -6861,6 +7102,12 @@ local function updateOrbit(dt)
                 modelCF = CFrame.lookAt(pos, pos + tangent)
                 if entity.kind == 1 then
                     modelCF = modelCF * CFrame.Angles(now * 2, now * 2.6, now * 1.4)
+                elseif entity.kind == 6 then
+                    modelCF = modelCF
+                        * CFrame.Angles(now * 0.5, now * 0.7, now * 0.3)
+                elseif entity.kind == 7 then
+                    modelCF = modelCF
+                        * CFrame.Angles(now * 0.24, now * 0.36, now * 0.12)
                 end
             elseif persistent then
                 modelCF = CFrame.new(entity.base)
@@ -6875,6 +7122,30 @@ local function updateOrbit(dt)
                         0,
                         age * 0.7 + entity.phase,
                         math.sin(age * 1.3 + entity.phase) * 0.08
+                    )
+            elseif entity.kind == 6 then
+                local pos = entity.base + Vector3.new(
+                    math.sin(age * 0.5 + entity.phase) * 0.6,
+                    math.sin(age * 0.9 + entity.phase) * 0.35,
+                    math.cos(age * 0.55 + entity.phase) * 0.6
+                )
+                modelCF = CFrame.new(pos)
+                    * CFrame.Angles(
+                        math.sin(age * 0.7 + entity.phase) * 0.12,
+                        age * 0.55 + entity.phase,
+                        math.cos(age * 0.6 + entity.phase) * 0.10
+                    )
+            elseif entity.kind == 7 then
+                local pos = entity.base + Vector3.new(
+                    math.sin(age * 0.32 + entity.phase) * 1.1,
+                    math.sin(age * 0.55 + entity.phase) * 0.55,
+                    math.cos(age * 0.30 + entity.phase) * 1.1
+                )
+                modelCF = CFrame.new(pos)
+                    * CFrame.Angles(
+                        age * 0.28 + entity.phase,
+                        age * 0.42 + entity.phase,
+                        age * 0.16
                     )
             elseif entity.kind == 3 then
                 local pos = entity.base + Vector3.new(
@@ -6952,7 +7223,16 @@ local function updateOrbit(dt)
 
     local kind = Config.orbit.kind
     local count = math.max(Config.orbit.count or 8, 1)
-    local baseCap = (kind == 2) and 12 or ((kind == 3) and 16 or 20)
+    local baseCap = 20
+    if kind == 2 then
+        baseCap = 12
+    elseif kind == 3 then
+        baseCap = 16
+    elseif kind == 6 then
+        baseCap = 10
+    elseif kind == 7 then
+        baseCap = 7
+    end
     local cap = math.floor(baseCap * (1 + radius / 20) * (0.55 + count / 12))
     cap = math.clamp(cap, baseCap, 90)
     if #orbitEntities > cap then
@@ -6969,7 +7249,16 @@ local function updateOrbit(dt)
     end
 
     orbitAcc = orbitAcc + dt
-    local baseInterval = (kind == 2) and 2.4 or ((kind == 3) and 1.5 or 1)
+    local baseInterval = 1
+    if kind == 2 then
+        baseInterval = 2.4
+    elseif kind == 3 then
+        baseInterval = 1.5
+    elseif kind == 6 then
+        baseInterval = 2.2
+    elseif kind == 7 then
+        baseInterval = 3.2
+    end
     local interval = baseInterval / math.max(count * (1 + radius / 28), 1)
     interval = math.max(interval, 0.05)
     if orbitAcc < interval then
@@ -6989,6 +7278,12 @@ local function updateOrbit(dt)
         orbitY = -2.4 + math.random() * 0.8
     elseif kind == 3 then
         orbitY = -0.5 + math.random() * 2.5
+    elseif kind == 6 then
+        -- tuyet roi cao tren dau, khong bam sat mat dat
+        orbitY = 10 + math.random() * 7
+    elseif kind == 7 then
+        -- orb lung hung tren troi
+        orbitY = 18 + math.random() * 12
     else
         orbitY = -1 + math.random() * 3
     end
@@ -7003,6 +7298,10 @@ local function updateOrbit(dt)
         spawnLantern(base, col, scale)
     elseif kind == 3 then
         spawnFirefly(base, col, scale)
+    elseif kind == 6 then
+        ui.spawnSnow(base, col, scale)
+    elseif kind == 7 then
+        ui.spawnSkyOrb(base, col, scale)
     else
         spawnSparkle(base, col, scale)
     end
@@ -7012,7 +7311,7 @@ local function updateOrbit(dt)
         entity.orbitY = orbitY
         entity.orbitAngle = angle
         entity.orbitSpeed = (0.10 + math.random() * 0.22)
-            * (kind == 3 and 1.8 or 1)
+            * (kind == 3 and 1.8 or (kind == 7 and 0.45 or 1))
     end
 end
 
@@ -7020,7 +7319,7 @@ end
 local function initCosmeticsAndMusic()
     local COS_KEYS = {
         "hat", "halo", "wizard", "wings", "dragonwings", "crown", "dragon",
-        "trident", "thorhammer", "scythe",
+        "firedragon", "trident", "thorhammer", "scythe",
     }
     local cosFolder = new("Folder", { Name = "BenchCosmetics" }, fxFolder)
     local worldModels = {}
@@ -7039,6 +7338,8 @@ local function initCosmeticsAndMusic()
     local previewItemTarget = Vector3.new(0, 0.8, 0)
     local previewItemRadius = 7
     local saveAcc = 0
+    local petStates = {}
+    local PET_KEYS = { dragon = true, firedragon = true }
 
     local function addCosPart(model, parts, size, offset, color, transparency, shape, extra)
         local class = (extra and extra.class) or "Part"
@@ -7070,6 +7371,12 @@ local function initCosmeticsAndMusic()
             angle = (extra and extra.angle) or 0,
             lerp = (extra and extra.lerp) or 0,
             fixed = extra and extra.fixed or nil,
+            pivot = extra and extra.pivot or nil,
+            pivot2 = extra and extra.pivot2 or nil,
+            phase = (extra and extra.phase) or 0,
+            amp = extra and extra.amp or nil,
+            flex = (extra and extra.flex) or 0,
+            animKind = extra and extra.animKind or nil,
         }
         parts[#parts + 1] = item
         return part
@@ -7304,62 +7611,118 @@ local function initCosmeticsAndMusic()
         local function add(size, off, trans, shape, extra)
             return addCosPart(model, parts, size, off, color, trans, shape, extra)
         end
-        -- nang luong: khong phai mu, khong co phan de phu de tren dau
-        -- anneau principal translucido phat sang quanh dau
+
+        -- vong chinh + vong phu: halo roi xuong quanh dau
         add(
-            Vector3.new(0.16, 3.7, 3.7),
-            CFrame.new(0, 0.55, 0) * CFrame.Angles(0, 0, math.rad(90)),
-            0.22,
+            Vector3.new(0.18, 4.35, 4.35),
+            CFrame.new(0, 0.62, 0) * CFrame.Angles(0, 0, math.rad(90)),
+            0.12,
             Enum.PartType.Cylinder,
-            { kind = "static" }
+            { kind = "static", lerp = 0.12 }
         )
         add(
-            Vector3.new(0.08, 4.05, 4.05),
-            CFrame.new(0, 0.55, 0) * CFrame.Angles(0, 0, math.rad(90)),
-            0.55,
+            Vector3.new(0.08, 3.72, 3.72),
+            CFrame.new(0, 0.64, 0) * CFrame.Angles(0, 0, math.rad(90)),
+            0.46,
             Enum.PartType.Cylinder,
-            { kind = "rune", angle = 0, radius = 0, y = 0, lerp = 0.3 }
+            { kind = "static", lerp = 0.38 }
         )
-        -- hai diem sang hai ben
-        add(Vector3.new(0.30, 0.30, 0.30), CFrame.new(-1.75, 0.55, 0), 0.10, Enum.PartType.Ball, { kind = "rune", angle = math.pi, radius = 1.75, y = 0, lerp = 0.15 })
-        add(Vector3.new(0.30, 0.30, 0.30), CFrame.new(1.75, 0.55, 0), 0.10, Enum.PartType.Ball, { kind = "rune", angle = 0, radius = 1.75, y = 0, lerp = 0.15 })
-        -- arcs lumineux cong nhu vong cung
-        for i = 1, 4 do
-            local a = (i - 1) * math.pi / 2
+        add(
+            Vector3.new(0.055, 4.92, 4.92),
+            CFrame.new(0, 0.62, 0) * CFrame.Angles(0, 0, math.rad(90)),
+            0.74,
+            Enum.PartType.Cylinder,
+            { kind = "static", lerp = 0.62 }
+        )
+
+        -- 12 vien bang pha le tren vong
+        for i = 1, 12 do
+            local a = (i - 1) * math.pi * 2 / 12
             add(
-                Vector3.new(0.07, 0.07, 1.9),
-                CFrame.Angles(0, a, math.rad(28)),
-                0.45,
-                nil,
-                { kind = "rune", angle = a, radius = 1.35, y = 0.55, lerp = 0.35 }
+                Vector3.new(0.18, 0.18, 0.18),
+                CFrame.new(0, 0, 0),
+                0.02,
+                Enum.PartType.Ball,
+                { kind = "rune", angle = a, radius = 2.18, y = 0.62, lerp = 0.15 }
             )
+            if i % 2 == 0 then
+                add(
+                    Vector3.new(0.07, 0.07, 0.62),
+                    CFrame.Angles(0, -a, math.rad(90)),
+                    0.32,
+                    Enum.PartType.Block,
+                    { kind = "rune", angle = a, radius = 2.28, y = 0.62, lerp = 0.45 }
+                )
+            end
         end
-        -- plans geometriques translucides bao quanh dau/vai
+
+        -- 6 canh tuyet / tia bang quanh halo
+        for i = 1, 6 do
+            local a = (i - 1) * math.pi * 2 / 6
+            add(
+                Vector3.new(0.075, 0.92, 0.075),
+                CFrame.Angles(0, -a, 0)
+                    * CFrame.new(0, 0, 1.95)
+                    * CFrame.Angles(math.rad(90), 0, 0),
+                0.16,
+                Enum.PartType.Block,
+                { kind = "rune", angle = a, radius = 2.35, y = 0.62, lerp = 0.18 }
+            )
+            for branch = -1, 1, 2 do
+                add(
+                    Vector3.new(0.055, 0.46, 0.055),
+                    CFrame.Angles(0, -a, 0)
+                        * CFrame.new(0, 0, 2.22)
+                        * CFrame.Angles(math.rad(90), 0, branch * math.rad(42)),
+                    0.22,
+                    Enum.PartType.Block,
+                    { kind = "rune", angle = a, radius = 2.42, y = 0.62, lerp = 0.28 }
+                )
+            end
+        end
+
+        -- vong cung nang luong phia tren
         for i = 1, 8 do
-            local a = (i - 1) * math.pi / 4
+            local a = (i - 1) * math.pi * 2 / 8 + math.pi / 8
             add(
-                Vector3.new(0.05, 1.15, 1.15),
-                CFrame.Angles(0, a, math.rad(18)),
-                0.72,
-                nil,
-                { kind = "rune", angle = a, radius = 1.55, y = 0.55, lerp = 0.55 }
+                Vector3.new(0.07, 0.58, 0.07),
+                CFrame.Angles(0, -a, 0)
+                    * CFrame.new(0, 0.34, 1.48)
+                    * CFrame.Angles(math.rad(28), 0, 0),
+                0.30,
+                Enum.PartType.Block,
+                { kind = "rune", angle = a, radius = 1.72, y = 0.86, lerp = 0.40 }
             )
         end
-        for i = 1, 6 do
-            local a = (i - 1) * math.pi / 3 + math.pi / 6
+
+        -- vien pha le lung linh
+        for i = 1, 8 do
+            local a = (i - 1) * math.pi * 2 / 8
             add(
-                Vector3.new(0.045, 0.95, 0.95),
-                CFrame.Angles(0, a, math.rad(-12)),
-                0.78,
-                nil,
-                { kind = "rune", angle = a, radius = 1.75, y = 0.45, lerp = 0.62 }
+                Vector3.new(0.12, 0.12, 0.12),
+                CFrame.new(0, 0, 0),
+                0.18,
+                Enum.PartType.Ball,
+                { kind = "rune", angle = a, radius = 2.55, y = 0.92, lerp = 0.65 }
             )
         end
-        -- diem sang nho
-        for i = 1, 6 do
-            local a = (i - 1) * math.pi * 2 / 6 + math.pi / 6
-            add(Vector3.new(0.16, 0.16, 0.16), CFrame.new(0, 0, 0), 0.30, Enum.PartType.Ball, { kind = "rune", angle = a, radius = 1.95, y = 0.55, lerp = 0.20 })
-        end
+
+        -- vien da chinh giua phia truoc
+        add(
+            Vector3.new(0.34, 0.46, 0.34),
+            CFrame.new(0, 0.62, -2.26),
+            0.02,
+            Enum.PartType.Ball,
+            { kind = "static", lerp = 0.08 }
+        )
+        add(
+            Vector3.new(0.16, 0.20, 0.16),
+            CFrame.new(0, 0.62, -2.44),
+            0.10,
+            Enum.PartType.Ball,
+            { kind = "static", lerp = 0.60 }
+        )
+
         enhanceModel(model, color)
         return { model = model, parts = parts }
     end
@@ -7586,57 +7949,156 @@ local function initCosmeticsAndMusic()
             return addCosPart(model, parts, size, off, color, trans, shape, extra)
         end
 
-        -- Build both sides
-        for side = -1, 1, 2 do
-            add(Vector3.new(0.48, 0.48, 0.48), CFrame.new(side * 0.40, 0.42, 0.10), 0.02, Enum.PartType.Ball, { kind = "wing", side = side, lerp = 0.30 })
+        local function bone(a, b, thick, depth, trans, extra)
+            local d = b - a
+            local len = d.Magnitude
+            if len < 0.02 then
+                return
+            end
+            local mid = (a + b) * 0.5
+            add(
+                Vector3.new(thick, depth, len),
+                CFrame.lookAt(mid, b),
+                trans,
+                Enum.PartType.Block,
+                extra
+            )
+        end
 
-            for i = 1, 7 do
-                local len = 4.35 - (i - 1) * 0.40
-                local off = CFrame.new(
-                    side * (0.30 + i * 0.06),
-                    0.30 + (i - 1) * 0.05,
-                    0.12
-                )
-                    * CFrame.Angles(
-                        0,
-                        side * math.rad(8 + i * 3),
-                        side * math.rad(10 + i * 9)
-                    )
-                    * CFrame.new(0, len * 0.5, 0)
-                add(
-                    Vector3.new(0.22, len, 0.36),
-                    off,
-                    0.05,
-                    Enum.PartType.Block,
-                    { kind = "wing", side = side }
-                )
-                add(
-                    Vector3.new(0.09, len * 0.86, 0.11),
-                    off * CFrame.new(0, 0, -0.13),
-                    0,
-                    Enum.PartType.Block,
-                    { kind = "wing", side = side, lerp = 0.68 }
-                )
+        local function membrane(a, b, c, trans, extra)
+            local ab = b - a
+            local ac = c - a
+            local n = ab:Cross(ac)
+            if n.Magnitude < 0.001 then
+                return
+            end
+            n = n.Unit
+            local right = ab.Unit
+            local up = n:Cross(right).Unit
+            local center = (a + b + c) / 3
+            local w = ab.Magnitude
+            local h = math.abs(ac:Dot(up))
+            if h < 0.08 then
+                h = ac.Magnitude * 0.6
+            end
+            add(
+                Vector3.new(w * 0.96, h * 0.96, 0.035),
+                CFrame.fromMatrix(center, right, up, n),
+                trans,
+                Enum.PartType.Block,
+                extra
+            )
+        end
+
+        for side = -1, 1, 2 do
+            local shoulder = Vector3.new(side * 0.52, 0.38, 0.02)
+            local elbow = Vector3.new(side * 1.18, 1.02, 0.02)
+            local wrist = Vector3.new(side * 1.88, 1.62, 0.02)
+            local bodyAnchor = Vector3.new(side * 0.42, 0.02, 0.06)
+            local tips = {
+                Vector3.new(side * 3.18, 2.34, -0.02),
+                Vector3.new(side * 2.98, 1.72, 0.10),
+                Vector3.new(side * 2.56, 1.10, 0.18),
+                Vector3.new(side * 2.06, 0.54, 0.24),
+            }
+            local base = {
+                pivot = shoulder,
+                side = side,
+                phase = side * 0.55,
+                amp = 0.58,
+                flex = 0.30,
+            }
+
+            -- xuong canh: vai -> khuyu -> co tay
+            bone(shoulder, elbow, 0.19, 0.21, 0.02, {
+                kind = "dragonwing", side = side, pivot = shoulder,
+                phase = base.phase, amp = 0.58, flex = 0.12,
+            })
+            bone(elbow, wrist, 0.15, 0.17, 0.02, {
+                kind = "dragonwing", side = side, pivot = shoulder,
+                phase = base.phase + 0.35, amp = 0.58, flex = 0.12,
+            })
+            add(Vector3.new(0.30, 0.30, 0.30), CFrame.new(shoulder), 0.02, Enum.PartType.Ball, {
+                kind = "dragonwing", side = side, pivot = shoulder,
+                phase = base.phase, amp = 0.58, lerp = 0.10,
+            })
+            add(Vector3.new(0.24, 0.24, 0.24), CFrame.new(elbow), 0.02, Enum.PartType.Ball, {
+                kind = "dragonwing", side = side, pivot = shoulder,
+                phase = base.phase, amp = 0.58, lerp = 0.18,
+            })
+            add(Vector3.new(0.20, 0.20, 0.20), CFrame.new(wrist), 0.02, Enum.PartType.Ball, {
+                kind = "dragonwing", side = side, pivot = shoulder,
+                phase = base.phase, amp = 0.58, lerp = 0.28,
+            })
+
+            -- 4 ngon dai toa ra tu co tay
+            for i = 1, 4 do
+                local tip = tips[i]
+                local flex = 0.34 - (i - 1) * 0.04
+                bone(wrist, tip, 0.105 - (i - 1) * 0.008, 0.12, 0.02, {
+                    kind = "dragonwing", side = side, pivot = shoulder,
+                    pivot2 = wrist, flex = flex, phase = base.phase + i * 0.18,
+                    amp = 0.58,
+                })
+                add(Vector3.new(0.16, 0.16, 0.16), CFrame.new(tip), 0.02, Enum.PartType.Ball, {
+                    kind = "dragonwing", side = side, pivot = shoulder,
+                    pivot2 = wrist, flex = flex, phase = base.phase + i * 0.18,
+                    amp = 0.58, lerp = 0.36,
+                })
+                -- vuot nho o dau ngon
+                local clawDir = (tip - wrist).Unit
+                local clawBase = tip + clawDir * 0.08
+                bone(clawBase, clawBase + clawDir * 0.34, 0.075, 0.075, 0.02, {
+                    kind = "dragonwing", side = side, pivot = shoulder,
+                    pivot2 = wrist, flex = flex, phase = base.phase + i * 0.18,
+                    amp = 0.58, lerp = 0.55,
+                })
             end
 
-            for i = 1, 4 do
-                local len = 2.5 - i * 0.26
-                add(
-                    Vector3.new(0.13, len, 0.24),
-                    CFrame.new(
-                        side * (0.62 + i * 0.30),
-                        0.55 + i * 0.09,
-                        0.08
-                    )
-                        * CFrame.Angles(
-                            0,
-                            side * math.rad(34 + i * 9),
-                            side * math.rad(42 + i * 11)
-                        )
-                        * CFrame.new(0, len * 0.5, 0),
-                    0.32,
-                    Enum.PartType.Block,
-                    { kind = "wing", side = side, lerp = 0.22 }
+            -- mang canh giua cac ngon
+            membrane(bodyAnchor, wrist, tips[1], 0.58, {
+                kind = "dragonwing", side = side, pivot = shoulder,
+                phase = base.phase, amp = 0.58, lerp = 0.12,
+            })
+            membrane(wrist, tips[1], tips[2], 0.55, {
+                kind = "dragonwing", side = side, pivot = shoulder,
+                phase = base.phase, amp = 0.58, lerp = 0.20,
+            })
+            membrane(wrist, tips[2], tips[3], 0.55, {
+                kind = "dragonwing", side = side, pivot = shoulder,
+                phase = base.phase, amp = 0.58, lerp = 0.24,
+            })
+            membrane(wrist, tips[3], tips[4], 0.55, {
+                kind = "dragonwing", side = side, pivot = shoulder,
+                phase = base.phase, amp = 0.58, lerp = 0.28,
+            })
+            membrane(bodyAnchor, tips[4], wrist, 0.62, {
+                kind = "dragonwing", side = side, pivot = shoulder,
+                phase = base.phase, amp = 0.58, lerp = 0.34,
+            })
+
+            -- vien phat sang doc theo canh truoc
+            bone(wrist, tips[1], 0.045, 0.045, 0.06, {
+                kind = "dragonwing", side = side, pivot = shoulder,
+                pivot2 = wrist, flex = 0.30, phase = base.phase,
+                amp = 0.58, lerp = 0.75,
+            })
+            bone(bodyAnchor, tips[4], 0.04, 0.04, 0.25, {
+                kind = "dragonwing", side = side, pivot = shoulder,
+                phase = base.phase, amp = 0.58, lerp = 0.62,
+            })
+
+            -- gai nho tren khuyu va vai
+            for i = 1, 3 do
+                local p = shoulder:Lerp(elbow, i / 3)
+                bone(
+                    p,
+                    p + Vector3.new(side * 0.10, 0.22, -0.05),
+                    0.06, 0.06, 0.10,
+                    {
+                        kind = "dragonwing", side = side, pivot = shoulder,
+                        phase = base.phase, amp = 0.58, lerp = 0.45,
+                    }
                 )
             end
         end
@@ -7645,140 +8107,318 @@ local function initCosmeticsAndMusic()
         return { model = model, parts = parts }
     end
 
-    local function buildDragon(parent, color)
-        local model = new("Model", { Name = "CosDragon" }, parent)
+    local function buildPetDragon(parent, color, fire)
+        local model = new("Model", { Name = fire and "CosFireDragon" or "CosDragon" }, parent)
         local parts = {}
+        local fireEmitters = {}
+        local fireLights = {}
         local function add(size, off, trans, shape, extra)
             return addCosPart(model, parts, size, off, color, trans, shape, extra)
         end
+        local function bone(a, b, thick, depth, trans, extra)
+            local d = b - a
+            local len = d.Magnitude
+            if len < 0.02 then
+                return
+            end
+            add(
+                Vector3.new(thick, depth, len),
+                CFrame.lookAt((a + b) * 0.5, b),
+                trans,
+                Enum.PartType.Block,
+                extra
+            )
+        end
+        local function membrane(a, b, c, trans, extra)
+            local ab = b - a
+            local ac = c - a
+            local n = ab:Cross(ac)
+            if n.Magnitude < 0.001 then
+                return
+            end
+            n = n.Unit
+            local right = ab.Unit
+            local up = n:Cross(right).Unit
+            local center = (a + b + c) / 3
+            local w = ab.Magnitude
+            local h = math.abs(ac:Dot(up))
+            if h < 0.06 then
+                h = ac.Magnitude * 0.55
+            end
+            add(
+                Vector3.new(w * 0.95, h * 0.95, 0.035),
+                CFrame.fromMatrix(center, right, up, n),
+                trans,
+                Enum.PartType.Block,
+                extra
+            )
+        end
 
-        local white = Color3.fromRGB(240, 250, 255)
-        local dark = Color3.fromRGB(16, 16, 28)
+        local white = Color3.fromRGB(255, 248, 230)
+        local dark = Color3.fromRGB(24, 16, 20)
+        local ember = Color3.fromRGB(255, 120, 30)
+        local headPivot = Vector3.new(0, 0.12, -0.92)
+        local tailPivot = Vector3.new(0, 0.02, 0.68)
 
-        add(Vector3.new(0.98, 0.78, 1.55), CFrame.new(0, 0, 0), 0.02, Enum.PartType.Block)
-        add(
-            Vector3.new(0.60, 0.52, 0.55),
-            CFrame.new(0, -0.06, -0.48),
-            0.38,
-            Enum.PartType.Block,
-            { lerp = 0.65 }
-        )
-        add(
-            Vector3.new(0.58, 0.58, 0.72),
-            CFrame.new(0, 0.28, -0.84) * CFrame.Angles(math.rad(-14), 0, 0),
-            0.02,
-            Enum.PartType.Block
-        )
-        add(Vector3.new(0.74, 0.64, 0.74), CFrame.new(0, 0.55, -1.24), 0.02, Enum.PartType.Block)
-        add(Vector3.new(0.50, 0.34, 0.58), CFrame.new(0, 0.43, -1.72), 0.02, Enum.PartType.Block)
+        -- than + uc
+        add(Vector3.new(0.84, 0.66, 1.48), CFrame.new(0, 0, 0), 0.02, Enum.PartType.Block, {
+            kind = "petbody",
+        })
+        add(Vector3.new(0.64, 0.54, 0.60), CFrame.new(0, -0.04, -0.52), 0.12, Enum.PartType.Ball, {
+            kind = "petbody", lerp = 0.20,
+        })
+
+        -- co + dau
+        for i = 1, 3 do
+            add(
+                Vector3.new(0.44 - i * 0.03, 0.38, 0.40),
+                CFrame.new(0, 0.16 + (i - 1) * 0.11, -0.86 - (i - 1) * 0.18),
+                0.02,
+                Enum.PartType.Block,
+                { kind = "pethead", pivot = headPivot, phase = i * 0.28, amp = 0.07 }
+            )
+        end
+        add(Vector3.new(0.62, 0.50, 0.64), CFrame.new(0, 0.50, -1.54), 0.02, Enum.PartType.Block, {
+            kind = "pethead", pivot = headPivot, amp = 0.10,
+        })
+        add(Vector3.new(0.42, 0.27, 0.40), CFrame.new(0, 0.42, -1.96), 0.02, Enum.PartType.Block, {
+            kind = "pethead", pivot = headPivot, amp = 0.10,
+        })
+        add(Vector3.new(0.34, 0.10, 0.32), CFrame.new(0, 0.30, -1.94), 0.18, Enum.PartType.Block, {
+            kind = "pethead", pivot = headPivot, amp = 0.10, lerp = 0.25,
+        })
 
         for side = -1, 1, 2 do
+            add(Vector3.new(0.16, 0.16, 0.16), CFrame.new(side * 0.23, 0.60, -1.72), 0.02, Enum.PartType.Ball, {
+                fixed = white, kind = "pethead", pivot = headPivot,
+            })
+            add(Vector3.new(0.09, 0.09, 0.09), CFrame.new(side * 0.23, 0.60, -1.81), 0.02, Enum.PartType.Ball, {
+                fixed = dark, kind = "pethead", pivot = headPivot,
+            })
             add(
-                Vector3.new(0.15, 0.15, 0.15),
-                CFrame.new(side * 0.25, 0.63, -1.53),
-                0,
-                Enum.PartType.Ball,
-                { fixed = white }
-            )
-            add(
-                Vector3.new(0.09, 0.09, 0.09),
-                CFrame.new(side * 0.25, 0.63, -1.61),
-                0,
-                Enum.PartType.Ball,
-                { fixed = dark }
-            )
-            add(
-                Vector3.new(0.13, 0.52, 0.13),
-                CFrame.new(side * 0.23, 0.94, -1.06)
-                    * CFrame.Angles(math.rad(-18), 0, side * math.rad(14)),
-                0,
-                Enum.PartType.Cylinder
-            )
-            add(
-                Vector3.new(0.10, 0.34, 0.10),
-                CFrame.new(side * 0.36, 0.90, -0.92)
-                    * CFrame.Angles(math.rad(-26), 0, side * math.rad(24)),
-                0.05,
+                Vector3.new(0.09, 0.46, 0.09),
+                CFrame.new(side * 0.22, 0.86, -1.42)
+                    * CFrame.Angles(math.rad(-28), 0, side * math.rad(16)),
+                0.02,
                 Enum.PartType.Cylinder,
-                { lerp = 0.4 }
-            )
-
-            for i = 1, 4 do
-                local len = 1.55 - (i - 1) * 0.24
-                add(
-                    Vector3.new(0.12, len, 0.24),
-                    CFrame.new(side * 0.42, 0.26, -0.30)
-                        * CFrame.Angles(
-                            0,
-                            side * math.rad(12 + i * 5),
-                            side * math.rad(22 + i * 14)
-                        )
-                        * CFrame.new(0, len * 0.5, 0),
-                    0.06,
-                    Enum.PartType.Block,
-                    { kind = "wing", side = side }
-                )
-                add(
-                    Vector3.new(0.06, len * 0.82, 0.09),
-                    CFrame.new(side * 0.44, 0.26, -0.34)
-                        * CFrame.Angles(
-                            0,
-                            side * math.rad(12 + i * 5),
-                            side * math.rad(22 + i * 14)
-                        )
-                        * CFrame.new(0, len * 0.5, 0),
-                    0,
-                    Enum.PartType.Block,
-                    { kind = "wing", side = side, lerp = 0.6 }
-                )
-            end
-
-            add(
-                Vector3.new(0.20, 0.42, 0.20),
-                CFrame.new(side * 0.36, -0.48, -0.42),
-                0.02,
-                Enum.PartType.Block
+                { kind = "pethead", pivot = headPivot, lerp = 0.30 }
             )
             add(
-                Vector3.new(0.20, 0.42, 0.20),
-                CFrame.new(side * 0.36, -0.48, 0.42),
-                0.02,
-                Enum.PartType.Block
+                Vector3.new(0.06, 0.28, 0.06),
+                CFrame.new(side * 0.32, 0.80, -1.30)
+                    * CFrame.Angles(math.rad(-34), 0, side * math.rad(30)),
+                0.10,
+                Enum.PartType.Cylinder,
+                { kind = "pethead", pivot = headPivot, lerp = 0.45 }
             )
         end
 
+        -- gai lung
         for i = 1, 5 do
-            local z = 0.72 + (i - 1) * 0.36
-            local s = 0.62 - (i - 1) * 0.085
             add(
-                Vector3.new(s, s * 0.82, 0.46),
-                CFrame.new(0, 0.06 + (i - 1) * 0.02, z),
+                Vector3.new(0.10, 0.24, 0.16),
+                CFrame.new(0, 0.42 + (i % 2) * 0.03, -0.30 + i * 0.30)
+                    * CFrame.Angles(math.rad(-20), 0, 0),
+                0.05,
+                Enum.PartType.Block,
+                { kind = "petbody", lerp = 0.45 }
+            )
+        end
+
+        -- canh
+        for side = -1, 1, 2 do
+            local shoulder = Vector3.new(side * 0.36, 0.20, -0.06)
+            local elbow = Vector3.new(side * 0.94, 0.66, -0.02)
+            local wrist = Vector3.new(side * 1.40, 0.98, 0.02)
+            local bodyAnchor = Vector3.new(side * 0.30, -0.02, 0.06)
+            local tips = {
+                Vector3.new(side * 2.24, 1.38, 0.02),
+                Vector3.new(side * 2.10, 0.98, 0.08),
+                Vector3.new(side * 1.84, 0.62, 0.12),
+                Vector3.new(side * 1.54, 0.34, 0.16),
+            }
+            bone(shoulder, elbow, 0.13, 0.15, 0.02, {
+                kind = "petwing", side = side, pivot = shoulder,
+                phase = side * 0.5, amp = 0.62, flex = 0.10,
+            })
+            bone(elbow, wrist, 0.10, 0.12, 0.02, {
+                kind = "petwing", side = side, pivot = shoulder,
+                phase = side * 0.5 + 0.3, amp = 0.62, flex = 0.10,
+            })
+            add(Vector3.new(0.22, 0.22, 0.22), CFrame.new(shoulder), 0.02, Enum.PartType.Ball, {
+                kind = "petwing", side = side, pivot = shoulder, amp = 0.62, lerp = 0.10,
+            })
+            add(Vector3.new(0.18, 0.18, 0.18), CFrame.new(elbow), 0.02, Enum.PartType.Ball, {
+                kind = "petwing", side = side, pivot = shoulder, amp = 0.62, lerp = 0.16,
+            })
+            add(Vector3.new(0.15, 0.15, 0.15), CFrame.new(wrist), 0.02, Enum.PartType.Ball, {
+                kind = "petwing", side = side, pivot = shoulder, amp = 0.62, lerp = 0.24,
+            })
+            for i = 1, 4 do
+                bone(wrist, tips[i], 0.075 - (i - 1) * 0.006, 0.09, 0.02, {
+                    kind = "petwing", side = side, pivot = shoulder,
+                    pivot2 = wrist, flex = 0.26 - (i - 1) * 0.03,
+                    phase = side * 0.5 + i * 0.16, amp = 0.62,
+                })
+                add(Vector3.new(0.11, 0.11, 0.11), CFrame.new(tips[i]), 0.02, Enum.PartType.Ball, {
+                    kind = "petwing", side = side, pivot = shoulder,
+                    pivot2 = wrist, flex = 0.24, phase = side * 0.5 + i * 0.16,
+                    amp = 0.62, lerp = 0.32,
+                })
+            end
+            membrane(bodyAnchor, wrist, tips[1], 0.62, {
+                kind = "petwing", side = side, pivot = shoulder,
+                phase = side * 0.5, amp = 0.62, lerp = 0.10,
+            })
+            membrane(wrist, tips[1], tips[2], 0.58, {
+                kind = "petwing", side = side, pivot = shoulder,
+                phase = side * 0.5, amp = 0.62, lerp = 0.18,
+            })
+            membrane(wrist, tips[2], tips[3], 0.58, {
+                kind = "petwing", side = side, pivot = shoulder,
+                phase = side * 0.5, amp = 0.62, lerp = 0.22,
+            })
+            membrane(wrist, tips[3], tips[4], 0.58, {
+                kind = "petwing", side = side, pivot = shoulder,
+                phase = side * 0.5, amp = 0.62, lerp = 0.26,
+            })
+            membrane(bodyAnchor, tips[4], wrist, 0.66, {
+                kind = "petwing", side = side, pivot = shoulder,
+                phase = side * 0.5, amp = 0.62, lerp = 0.34,
+            })
+            bone(wrist, tips[1], 0.035, 0.035, 0.04, {
+                kind = "petwing", side = side, pivot = shoulder,
+                pivot2 = wrist, flex = 0.24, phase = side * 0.5,
+                amp = 0.62, lerp = 0.72,
+            })
+        end
+
+        -- 4 chan nho
+        for side = -1, 1, 2 do
+            for leg = 1, 2 do
+                local z = leg == 1 and -0.40 or 0.42
+                add(
+                    Vector3.new(0.18, 0.36, 0.18),
+                    CFrame.new(side * 0.38, -0.40, z)
+                        * CFrame.Angles(math.rad(leg == 1 and -12 or 12), 0, 0),
+                    0.02,
+                    Enum.PartType.Block,
+                    {
+                        kind = "petleg", phase = (leg - 1) * math.pi + (side > 0 and 0 or 0.4),
+                        amp = 0.28, lerp = 0.10,
+                    }
+                )
+                add(
+                    Vector3.new(0.14, 0.12, 0.26),
+                    CFrame.new(side * 0.38, -0.57, z - 0.08),
+                    0.04,
+                    Enum.PartType.Block,
+                    {
+                        kind = "petleg", phase = (leg - 1) * math.pi + (side > 0 and 0 or 0.4),
+                        amp = 0.28, lerp = 0.30,
+                    }
+                )
+            end
+        end
+
+        -- duoi dai 7 dot
+        for i = 1, 7 do
+            local s = 0.34 - (i - 1) * 0.035
+            add(
+                Vector3.new(s, s * 0.82, 0.30),
+                CFrame.new(0, 0.02 - (i - 1) * 0.018, 0.76 + (i - 1) * 0.27),
                 0.02,
-                Enum.PartType.Block
+                Enum.PartType.Block,
+                {
+                    kind = "pettail", pivot = tailPivot, phase = i * 0.36,
+                    amp = 0.13 + i * 0.012, lerp = 0.06 + i * 0.025,
+                }
             )
         end
         add(
-            Vector3.new(0.14, 0.42, 0.14),
-            CFrame.new(0, 0.16, 2.42)
-                * CFrame.Angles(math.rad(38), 0, 0),
-            0.02,
+            Vector3.new(0.30, 0.10, 0.42),
+            CFrame.new(0, -0.10, 2.72) * CFrame.Angles(math.rad(-12), 0, 0),
+            0.04,
             Enum.PartType.Block,
-            { lerp = 0.45 }
+            { kind = "pettail", pivot = tailPivot, phase = 2.8, amp = 0.20, lerp = 0.45 }
         )
 
-        for i = 1, 4 do
-            add(
-                Vector3.new(0.10, 0.34 - i * 0.03, 0.24),
-                CFrame.new(0, 0.48 + (i - 1) * 0.05, -0.62 + i * 0.38)
-                    * CFrame.Angles(math.rad(-18), 0, 0),
-                0.05,
-                Enum.PartType.Block,
-                { lerp = 0.55 }
+        -- lua / khoi lua cho fire dragon
+        if fire then
+            local mouth = add(
+                Vector3.new(0.20, 0.14, 0.18),
+                CFrame.new(0, 0.36, -2.12),
+                0.30,
+                Enum.PartType.Ball,
+                { kind = "pethead", pivot = headPivot, lerp = 0.80 }
             )
+            local fireMain = addParticle(mouth, {
+                name = "FireBreath",
+                texture = "rbxasset://textures/particles/fire_main.dds",
+                color = ColorSequence.new(ember, Color3.fromRGB(255, 40, 0)),
+                size = NumberSequence.new({
+                    NumberSequenceKeypoint.new(0, 0.55),
+                    NumberSequenceKeypoint.new(0.45, 0.35),
+                    NumberSequenceKeypoint.new(1, 0),
+                }),
+                transparency = NumberSequence.new({
+                    NumberSequenceKeypoint.new(0, 0.15),
+                    NumberSequenceKeypoint.new(0.7, 0.55),
+                    NumberSequenceKeypoint.new(1, 1),
+                }),
+                lifetime = NumberRange.new(0.25, 0.65),
+                rate = 0,
+                speed = NumberRange.new(3, 7),
+                spreadAngle = Vector2.new(18, 18),
+                acceleration = Vector3.new(0, 2.5, -2),
+                lightEmission = 1,
+                enabled = false,
+            })
+            fireEmitters[#fireEmitters + 1] = fireMain
+            fireLights[#fireLights + 1] = addLight(mouth, {
+                color = ember, brightness = 0, range = 9,
+            })
+            local tailFire = addParticle(
+                parts[#parts].part,
+                {
+                    name = "TailFire",
+                    texture = "rbxasset://textures/particles/fire_main.dds",
+                    color = ColorSequence.new(ember, Color3.fromRGB(120, 20, 0)),
+                    size = NumberSequence.new({
+                        NumberSequenceKeypoint.new(0, 0.36),
+                        NumberSequenceKeypoint.new(1, 0),
+                    }),
+                    transparency = NumberSequence.new({
+                        NumberSequenceKeypoint.new(0, 0.25),
+                        NumberSequenceKeypoint.new(1, 1),
+                    }),
+                    lifetime = NumberRange.new(0.35, 0.8),
+                    rate = 0,
+                    speed = NumberRange.new(1, 3),
+                    spreadAngle = Vector2.new(180, 180),
+                    acceleration = Vector3.new(0, 2, 0),
+                    lightEmission = 1,
+                    enabled = false,
+                }
+            )
+            fireEmitters[#fireEmitters + 1] = tailFire
         end
 
         enhanceModel(model, color)
-        return { model = model, parts = parts }
+        return {
+            model = model,
+            parts = parts,
+            fireEmitters = fireEmitters,
+            fireLights = fireLights,
+        }
+    end
+
+    local function buildDragon(parent, color)
+        return buildPetDragon(parent, color, false)
+    end
+
+    local function buildFireDragon(parent, color)
+        return buildPetDragon(parent, color, true)
     end
 
     --// weapon rig: truc Y la chieu cao, goc toa do (0,0,0) la diem cam tay
@@ -7965,6 +8605,7 @@ local function initCosmeticsAndMusic()
         dragonwings = buildDragonWings,
         crown = buildCrown,
         dragon = buildDragon,
+        firedragon = buildFireDragon,
         trident = buildTrident,
         thorhammer = buildThorHammer,
         scythe = buildScythe,
@@ -8092,28 +8733,87 @@ local function initCosmeticsAndMusic()
         return nil, nil
     end
 
-    local function updateModel(cm, base, cfg, t, angle, visible, ghost)
+    local function updateModel(cm, base, cfg, t, angle, visible, ghost, motion)
         local scale = math.max(0.1, cfg.scale or 1)
         local root = base
             * CFrame.new(cfg.x or 0, cfg.y or 0, cfg.z or 0)
             * CFrame.Angles(0, angle or 0, 0)
+        local motion = motion or {}
+        local flapSpeed = motion.flapSpeed or math.max(cfg.spin or 0, 0) * 0.11
+        local flapAmp = motion.flapAmp or (cfg.flap or 1) * 0.58
 
         for _, item in ipairs(cm.parts) do
             local part = item.part
             if part and part.Parent then
                 local cf
-                if item.kind == "rune" and not cm.noSpin then
+                local kind = item.kind
+                if kind == "rune" and not cm.noSpin then
                     cf = root
                         * CFrame.Angles(0, t * 1.6 + item.angle, 0)
                         * CFrame.new(item.radius * scale, item.y * scale, 0)
                         * item.offset.Rotation
-                elseif item.kind == "wing" then
+                elseif kind == "wing" then
                     local speed = math.max(0, cfg.spin or 0)
                     local flap = math.rad(
-                        math.sin(t * speed * 0.12 + item.side * 0.7) * 9
+                        math.sin(t * speed * 0.12 + item.side * 0.7)
+                            * 9 * (cfg.flap or 1)
                     )
                     cf = root
                         * CFrame.Angles(0, item.side * flap, 0)
+                        * CFrame.new(item.offset.Position * scale)
+                        * item.offset.Rotation
+                elseif kind == "dragonwing" or kind == "petwing" then
+                    local pivot = (item.pivot or Vector3.new(0, 0.4, 0)) * scale
+                    local phase = item.phase or 0
+                    local amp = item.amp or flapAmp
+                    if motion.flapAmp then
+                        amp = motion.flapAmp
+                    end
+                    local flap = math.sin(t * flapSpeed + phase) * amp
+                    cf = root
+                        * CFrame.new(pivot)
+                        * CFrame.Angles(0, 0, (item.side or 1) * flap)
+                        * CFrame.new(-pivot)
+                    if item.pivot2 then
+                        local p2 = item.pivot2 * scale
+                        local flex = math.sin(t * flapSpeed * 1.45 + phase + 0.9)
+                            * amp * (item.flex or 0.3)
+                        cf = cf
+                            * CFrame.new(p2)
+                            * CFrame.Angles(0, 0, (item.side or 1) * flex)
+                            * CFrame.new(-p2)
+                    end
+                    cf = cf
+                        * CFrame.new(item.offset.Position * scale)
+                        * item.offset.Rotation
+                elseif kind == "pettail" then
+                    local pivot = (item.pivot or Vector3.new(0, 0, 0.8)) * scale
+                    local sway = math.sin(
+                        t * (motion.tailSpeed or 2.8) + (item.phase or 0)
+                    ) * (item.amp or 0.22)
+                    cf = root
+                        * CFrame.new(pivot)
+                        * CFrame.Angles(0, sway, 0)
+                        * CFrame.new(-pivot)
+                        * CFrame.new(item.offset.Position * scale)
+                        * item.offset.Rotation
+                elseif kind == "pethead" then
+                    local pivot = (item.pivot or Vector3.new(0, 0.2, -0.8)) * scale
+                    local nod = math.sin(
+                        t * (motion.headSpeed or 2.2) + (item.phase or 0)
+                    ) * (item.amp or 0.12)
+                    cf = root
+                        * CFrame.new(pivot)
+                        * CFrame.Angles(nod, 0, 0)
+                        * CFrame.new(-pivot)
+                        * CFrame.new(item.offset.Position * scale)
+                        * item.offset.Rotation
+                elseif kind == "petleg" then
+                    local swing = math.sin(
+                        t * (motion.legSpeed or 6) + (item.phase or 0)
+                    ) * (item.amp or 0.35)
+                    cf = root
+                        * CFrame.Angles(swing, 0, 0)
                         * CFrame.new(item.offset.Position * scale)
                         * item.offset.Rotation
                 else
@@ -8559,7 +9259,7 @@ local function initCosmeticsAndMusic()
                         base = torso.CFrame
                             * CFrame.new(0, 0.35, torso.Size.Z * 0.5 + 0.12)
                     end
-                elseif key == "dragon" then
+                elseif key == "dragon" or key == "firedragon" then
                     local root = torso or head
                     if root then
                         local a = t * 1.35
@@ -8594,7 +9294,8 @@ local function initCosmeticsAndMusic()
                 end
                 if base and visible then
                     if key ~= "wings" and key ~= "dragonwings"
-                        and key ~= "dragon" and not WEAPON_KEYS[key] then
+                        and key ~= "dragon" and key ~= "firedragon"
+                        and not WEAPON_KEYS[key] then
                         previewAngles[key] =
                             (previewAngles[key] or 0) + dt * math.rad(cfg.spin or 0)
                     end
@@ -8637,6 +9338,127 @@ local function initCosmeticsAndMusic()
         end
     end
 
+    local function updatePet(key, cm, cfg, dt, t, char, root, humanoid)
+        local st = petStates[key]
+        if not st then
+            st = {
+                pos = nil,
+                vel = Vector3.new(0, 0, 0),
+                groundY = nil,
+                angle = math.random() * math.pi * 2,
+                phase = math.random() * math.pi * 2,
+            }
+            petStates[key] = st
+        end
+        if not root then
+            return
+        end
+        local rootPos = root.Position
+        local rootCF = root.CFrame
+        local floor = humanoid and humanoid.FloorMaterial
+        local grounded = true
+        if floor ~= nil then
+            grounded = floor ~= Enum.Material.Air
+        end
+        local hip = (humanoid and humanoid.HipHeight) or 2
+        local ground = rootPos.Y - hip
+        if st.groundY == nil then
+            st.groundY = ground
+        end
+        if grounded then
+            st.groundY = st.groundY + (ground - st.groundY) * math.min(1, dt * 8)
+        end
+        local baseY = st.groundY + (cfg.height or 0.8)
+        baseY = math.min(baseY, rootPos.Y + 1.2)
+        local mode = cfg.mode or 2
+        local dist = cfg.distance or 3.2
+        local target
+        if mode == 1 then
+            st.angle = st.angle + dt * math.rad(cfg.spin or 70)
+            target = Vector3.new(
+                rootPos.X + math.cos(st.angle) * dist,
+                baseY + math.sin(t * 1.7 + st.phase) * 0.25,
+                rootPos.Z + math.sin(st.angle) * dist
+            )
+        else
+            local back = rootCF.LookVector * -dist
+            local side = rootCF.RightVector * 0.55
+            target = rootPos + back + side
+            target = Vector3.new(
+                target.X,
+                baseY + math.sin(t * 2.2 + st.phase) * 0.16,
+                target.Z
+            )
+        end
+        if not st.pos or (st.pos - target).Magnitude > 30 then
+            st.pos = target
+            st.vel = Vector3.new(0, 0, 0)
+        end
+        local k = mode == 1 and 6.5 or 4.2
+        local old = st.pos
+        st.pos = st.pos + (target - st.pos) * (1 - math.exp(-k * dt))
+        local vx = (st.pos.X - old.X) / math.max(dt, 0.001)
+        local vy = (st.pos.Y - old.Y) / math.max(dt, 0.001)
+        local vz = (st.pos.Z - old.Z) / math.max(dt, 0.001)
+        local blend = math.min(1, dt * 8)
+        st.vel = Vector3.new(
+            st.vel.X + (vx - st.vel.X) * blend,
+            st.vel.Y + (vy - st.vel.Y) * blend,
+            st.vel.Z + (vz - st.vel.Z) * blend
+        )
+        local speed = math.sqrt(vx * vx + vy * vy + vz * vz)
+        local dir
+        if mode == 1 then
+            dir = Vector3.new(-math.sin(st.angle), 0, math.cos(st.angle))
+        elseif speed > 1.4 then
+            dir = Vector3.new(vx, 0, vz)
+            if dir.Magnitude < 0.01 then
+                dir = rootCF.LookVector
+            end
+            dir = dir.Unit
+        else
+            dir = rootPos - st.pos
+            dir = Vector3.new(dir.X, 0, dir.Z)
+            if dir.Magnitude < 0.1 then
+                dir = rootCF.LookVector
+            end
+            dir = dir.Unit
+        end
+        local base = CFrame.lookAt(st.pos, st.pos + dir)
+        local right = base.RightVector
+        local lateral = st.vel.X * right.X + st.vel.Z * right.Z
+        local bank = math.clamp(-lateral * 0.018, -0.35, 0.35)
+        local pitch = math.clamp(st.vel.Y * 0.015, -0.25, 0.25)
+        base = base * CFrame.Angles(pitch, 0, bank)
+        base = base * CFrame.new(0, math.sin(t * 3.1 + st.phase) * 0.05, 0)
+        local motion = {
+            flapSpeed = 6.5 + math.min(speed, 24) * 0.55,
+            flapAmp = 0.45 + math.min(speed, 24) * 0.018,
+            tailSpeed = 2.2 + math.min(speed, 16) * 0.08,
+            headSpeed = 1.8 + math.min(speed, 16) * 0.05,
+            legSpeed = 4 + math.min(speed, 16) * 0.2,
+        }
+        updateModel(cm, base, cfg, t, 0, true, false, motion)
+        if cm.fireEmitters then
+            local active = cfg.fireTrail ~= false and speed > 1.2
+            for _, emitter in ipairs(cm.fireEmitters) do
+                if emitter and emitter.Parent then
+                    emitter.Enabled = active
+                    if active then
+                        emitter.Rate = 14 + math.min(speed * 2.2, 36)
+                    end
+                end
+            end
+            for _, light in ipairs(cm.fireLights or {}) do
+                if light and light.Parent then
+                    light.Brightness = active
+                        and (1.5 + math.min(speed * 0.08, 1.5))
+                        or 0
+                end
+            end
+        end
+    end
+
     local function updateCosmeticsImpl(dt)
         if not benchAlive then
             return
@@ -8648,47 +9470,45 @@ local function initCosmeticsAndMusic()
         local torso = char
             and (char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso"))
 
+        local petRoot = torso or head
+        local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+
         for _, key in ipairs(COS_KEYS) do
             local cm = worldModels[key]
             local cfg = Config.cosmetic[key]
             if cm then
-                local base
-                if key == "wings" or key == "dragonwings" then
-                    if torso then
-                        base = torso.CFrame
-                            * CFrame.new(0, 0.35, torso.Size.Z * 0.5 + 0.12)
+                if PET_KEYS[key] then
+                    if cfg.enabled then
+                        updatePet(key, cm, cfg, dt, t, char, petRoot, humanoid)
+                    else
+                        setModelVisible(cm, false, false)
                     end
-                elseif key == "dragon" then
-                    local root = torso or head
-                    if root then
-                        local a = t * 1.35
-                        local pos = Vector3.new(
-                            math.cos(a) * 2.55,
-                            0.85 + math.sin(t * 2.3) * 0.35,
-                            math.sin(a) * 2.55
-                        )
-                        local vel = Vector3.new(-math.sin(a), 0, math.cos(a))
-                        base = root.CFrame
-                            * CFrame.lookAt(pos, pos + vel)
-                    end
-                elseif WEAPON_KEYS[key] then
-                    local hand, grip = findRightHand(char)
-                    if hand then
-                        base = weaponBase(char, hand, grip, key)
-                    end
-                elseif head then
-                    base = head.CFrame
-                        * CFrame.new(0, head.Size.Y * 0.5 + 0.05, 0)
-                end
-
-                if base and cfg.enabled then
-                    if key ~= "wings" and key ~= "dragonwings"
-                        and key ~= "dragon" and not WEAPON_KEYS[key] then
-                        cm.angle = (cm.angle or 0) + dt * math.rad(cfg.spin or 0)
-                    end
-                    updateModel(cm, base, cfg, t, cm.angle or 0, true, false)
                 else
-                    setModelVisible(cm, false, false)
+                    local base
+                    if key == "wings" or key == "dragonwings" then
+                        if torso then
+                            base = torso.CFrame
+                                * CFrame.new(0, 0.35, torso.Size.Z * 0.5 + 0.12)
+                        end
+                    elseif WEAPON_KEYS[key] then
+                        local hand, grip = findRightHand(char)
+                        if hand then
+                            base = weaponBase(char, hand, grip, key)
+                        end
+                    elseif head then
+                        base = head.CFrame
+                            * CFrame.new(0, head.Size.Y * 0.5 + 0.05, 0)
+                    end
+
+                    if base and cfg.enabled then
+                        if key ~= "wings" and key ~= "dragonwings"
+                            and not WEAPON_KEYS[key] then
+                            cm.angle = (cm.angle or 0) + dt * math.rad(cfg.spin or 0)
+                        end
+                        updateModel(cm, base, cfg, t, cm.angle or 0, true, false)
+                    else
+                        setModelVisible(cm, false, false)
+                    end
                 end
             end
         end
