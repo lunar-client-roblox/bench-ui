@@ -9935,6 +9935,7 @@ local function initCosmeticsAndMusic()
     if initExpansion8 then pcall(initExpansion8) end
     if initExpansion9 then pcall(initExpansion9) end
     if initExpansion10 then pcall(initExpansion10) end
+    if initExpansion11 then pcall(initExpansion11) end
     if initExpansion8 then pcall(initExpansion8) end
     if ui.refreshCosThumbs then
         pcall(ui.refreshCosThumbs)
@@ -14270,6 +14271,310 @@ function initExpansion10()
     buildCrystalCrown()
     buildVoidAura()
     print("Expansion 10 loaded: ice/fire/lightning wings, crystal crown, void aura")
+end
+end
+
+
+function initExpansion11()
+--// ============================================================
+--// EXPANSION 11: ANGEL WINGS + ANGEL AURA
+--// ============================================================
+
+Config.angelWings = Config.angelWings or {
+    enabled = false,
+    color = Color3.fromRGB(255, 245, 220),
+    color2 = Color3.fromRGB(255, 200, 120),
+    size = 1,
+    flutter = true,
+    glow = true,
+}
+Config.angelAura = Config.angelAura or {
+    enabled = false,
+    color = Color3.fromRGB(255, 230, 120),
+    size = 1,
+    pulse = true,
+    rays = 12,
+    spin = 20,
+}
+
+local angelWingParts = {}
+local angelWingEmitters = {}
+local angelAuraPart = nil
+local angelAuraEmitters = {}
+local angelAuraRays = {}
+
+local function clearAngelWings()
+    for _, p in ipairs(angelWingParts) do pcall(function() p:Destroy() end) end
+    for _, e in ipairs(angelWingEmitters) do pcall(function() e:Destroy() end) end
+    angelWingParts = {}
+    angelWingEmitters = {}
+end
+
+local function buildAngelWings()
+    clearAngelWings()
+    if not Config.angelWings.enabled then return end
+    local char = LocalPlayer.Character
+    if not char then return end
+    local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+    if not torso then return end
+    local col = Config.angelWings.color
+    local col2 = Config.angelWings.color2
+    local size = Config.angelWings.size or 1
+    -- feather layers (3 per side)
+    for side = -1, 1, 2 do
+        for layer = 1, 3 do
+            local span = (2.5 - layer * 0.3) * size
+            local y = 0.2 + layer * 0.15
+            local z = 0.3 + layer * 0.1
+            for f = 1, 6 do
+                local frac = f / 6
+                local px = side * (0.4 + frac * span)
+                local py = y - frac * 0.6
+                local pz = z + frac * 0.2
+                local feather = new("Part", {
+                    Name = "AngelFeather" .. side .. "_" .. layer .. "_" .. f,
+                    Size = Vector3.new(0.15 * size, 0.6 * size, 0.4 * size * (1 - frac * 0.3)),
+                    Transparency = 0.1 + layer * 0.05,
+                    Anchored = true,
+                    CanCollide = false,
+                    CanQuery = false,
+                    CanTouch = false,
+                    CastShadow = false,
+                    Material = Enum.Material.Neon,
+                    Color = col:Lerp(col2, frac),
+                    CFrame = CFrame.new(torso.Position + Vector3.new(px, py, pz)) * CFrame.Angles(math.rad(-10 - frac * 20), side * math.rad(10), side * math.rad(15 + frac * 10)),
+                }, fxFolder)
+                angelWingParts[#angelWingParts+1] = feather
+            end
+        end
+        -- glow emitter
+        local att = new("Attachment", { Name = "AngelWingAtt", Position = Vector3.new(side * 0.6, 0.5, 0.2) }, torso)
+        local em = new("ParticleEmitter", {
+            Name = "AngelWingGlow",
+            Texture = "rbxasset://textures/particles/sparkles_main.dds",
+            Color = ColorSequence.new(col, col2),
+            Size = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.15 * size),
+                NumberSequenceKeypoint.new(0.5, 0.3 * size),
+                NumberSequenceKeypoint.new(1, 0),
+            }),
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.1),
+                NumberSequenceKeypoint.new(1, 1),
+            }),
+            Lifetime = NumberRange.new(0.8, 1.6),
+            Speed = NumberRange.new(0.5, 2),
+            SpreadAngle = Vector2.new(20, 20),
+            Acceleration = Vector3.new(side * -0.5, 0.3, -1),
+            Rate = 20,
+            LightEmission = 1,
+            EmissionDirection = side == -1 and Enum.NormalId.Left or Enum.NormalId.Right,
+        }, att)
+        angelWingEmitters[#angelWingEmitters+1] = em
+    end
+    new("PointLight", { Brightness = 2.5, Range = 16, Color = col }, torso)
+    if Config.angelWings.glow then
+        new("Highlight", {
+            Name = "AngelWingHighlight",
+            FillColor = col,
+            OutlineColor = col2,
+            FillTransparency = 0.7,
+            OutlineTransparency = 0.3,
+        }, torso)
+    end
+end
+
+local function updateAngelWings(dt)
+    if not Config.angelWings.enabled then
+        clearAngelWings()
+        return
+    end
+    if #angelWingParts == 0 then buildAngelWings() end
+    -- animate feathers: gentle flutter
+    local t = tick()
+    local flutter = Config.angelWings.flutter
+    for i, p in ipairs(angelWingParts) do
+        if p and p.Parent then
+            local base = p.CFrame
+            if flutter then
+                local off = math.sin(t * 2.5 + i * 0.3) * 0.03
+                p.CFrame = base * CFrame.new(0, off, 0)
+            end
+        end
+    end
+    for _, e in ipairs(angelWingEmitters) do
+        if e and e.Parent then
+            e.Rate = 20 * (Config.angelWings.size or 1)
+            e.Color = ColorSequence.new(Config.angelWings.color, Config.angelWings.color2)
+        end
+    end
+end
+
+local function clearAngelAura()
+    if angelAuraPart then pcall(function() angelAuraPart:Destroy() end) end
+    for _, r in ipairs(angelAuraRays) do pcall(function() r:Destroy() end) end
+    for _, e in ipairs(angelAuraEmitters) do pcall(function() e:Destroy() end) end
+    angelAuraPart = nil
+    angelAuraRays = {}
+    angelAuraEmitters = {}
+end
+
+local function buildAngelAura()
+    clearAngelAura()
+    if not Config.angelAura.enabled then return end
+    local char = LocalPlayer.Character
+    if not char then return end
+    local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+    if not torso then return end
+    local col = Config.angelAura.color
+    local size = Config.angelAura.size or 1
+    local rays = Config.angelAura.rays or 12
+    -- central core glow
+    local core = new("Part", {
+        Name = "AngelAuraCore",
+        Size = Vector3.new(1.2, 1.2, 1.2) * size,
+        Transparency = 0.2,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+        Material = Enum.Material.Neon,
+        Color = col,
+        Shape = Enum.PartType.Ball,
+    }, fxFolder)
+    angelAuraPart = core
+    new("PointLight", { Brightness = 3, Range = 20, Color = col }, core)
+    -- rays
+    for i = 1, rays do
+        local a = (i-1) * math.pi * 2 / rays
+        local r = 3.5 * size
+        local ray = new("Part", {
+            Name = "AngelRay" .. i,
+            Size = Vector3.new(0.12, 0.12, r),
+            Transparency = 0.3,
+            Anchored = true,
+            CanCollide = false,
+            CanQuery = false,
+            CanTouch = false,
+            CastShadow = false,
+            Material = Enum.Material.Neon,
+            Color = col:Lerp(Color3.new(1,1,1), 0.4),
+            CFrame = CFrame.new(torso.Position + Vector3.new(math.cos(a)*r*0.5, 0.5, math.sin(a)*r*0.5)) * CFrame.Angles(0, -a, math.rad(90)),
+        }, fxFolder)
+        angelAuraRays[#angelAuraRays+1] = ray
+        new("ParticleEmitter", {
+            Name = "RaySpark",
+            Color = ColorSequence.new(col, Color3.new(1,1,1)),
+            Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 0) }),
+            Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) }),
+            Lifetime = NumberRange.new(0.6, 1.2),
+            Speed = NumberRange.new(1, 3),
+            SpreadAngle = Vector2.new(180, 180),
+            Rate = 4,
+            LightEmission = 1,
+            Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        }, ray)
+    end
+    -- outer ring
+    local ring = new("Part", {
+        Name = "AngelAuraRing",
+        Size = Vector3.new(0.1, 5, 5) * size,
+        Transparency = 0.5,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+        Material = Enum.Material.Neon,
+        Color = col,
+        Shape = Enum.PartType.Cylinder,
+    }, fxFolder)
+    angelAuraRays[#angelAuraRays+1] = ring
+    new("ParticleEmitter", {
+        Name = "AuraSparkles",
+        Color = ColorSequence.new(col, Color3.new(1,1,1)),
+        Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 0) }),
+        Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) }),
+        Lifetime = NumberRange.new(0.8, 1.6),
+        Speed = NumberRange.new(0.5, 2),
+        SpreadAngle = Vector2.new(180, 180),
+        Rate = 15,
+        LightEmission = 1,
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+    }, core)
+end
+
+local function updateAngelAura(dt)
+    if not Config.angelAura.enabled then
+        clearAngelAura()
+        return
+    end
+    if not angelAuraPart then buildAngelAura() end
+    if not angelAuraPart then return end
+    local char = LocalPlayer.Character
+    local torso = char and (char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso"))
+    if not torso then return end
+    local t = tick() * (Config.angelAura.spin or 20) / 10
+    angelAuraPart.CFrame = CFrame.new(torso.Position + Vector3.new(0, 0.5, 0))
+    angelAuraPart.Color = Config.angelAura.color
+    angelAuraPart.Size = Vector3.new(1.2, 1.2, 1.2) * (Config.angelAura.size or 1)
+    if Config.angelAura.pulse then
+        local pulse = 1 + math.sin(t * 2) * 0.15
+        angelAuraPart.Size = angelAuraPart.Size * pulse
+        angelAuraPart.Transparency = 0.2 + (1 - pulse) * 0.3
+    end
+    local r = Config.angelAura.size or 1
+    for i, ray in ipairs(angelAuraRays) do
+        if ray and ray.Parent and ray.Name:find("AngelRay") then
+            local a = (i-1) * math.pi * 2 / (Config.angelAura.rays or 12) + t
+            local radius = 3.5 * r
+            ray.CFrame = CFrame.new(torso.Position + Vector3.new(math.cos(a)*radius*0.5, 0.5, math.sin(a)*radius*0.5)) * CFrame.Angles(0, -a, math.rad(90))
+            ray.Color = Config.angelAura.color:Lerp(Color3.new(1,1,1), 0.4)
+        elseif ray and ray.Parent and ray.Name == "AngelAuraRing" then
+            ray.CFrame = CFrame.new(torso.Position + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, t * 2, math.rad(90))
+            ray.Color = Config.angelAura.color
+            ray.Size = Vector3.new(0.1, 5, 5) * r
+        end
+    end
+end
+
+--// UI
+local angelPage = pages.cosmetic
+section(angelPage, "angel wings")
+toggleRow(angelPage, "Angel wings", Config.angelWings.enabled, function(v)
+    Config.angelWings.enabled = v
+    if v then buildAngelWings() else clearAngelWings() end
+end)
+colorPicker(angelPage, "Angel wing color", Config.angelWings, "color", function() clearAngelWings(); buildAngelWings() end)
+colorPicker(angelPage, "Angel wing color 2", Config.angelWings, "color2", function() clearAngelWings(); buildAngelWings() end)
+sliderRow(angelPage, "Size", 0.5, 2, Config.angelWings.size, "x", function(v) Config.angelWings.size = v end)
+toggleRow(angelPage, "Flutter", Config.angelWings.flutter, function(v) Config.angelWings.flutter = v end)
+toggleRow(angelPage, "Glow", Config.angelWings.glow, function(v) Config.angelWings.glow = v end)
+
+section(angelPage, "angel aura")
+toggleRow(angelPage, "Angel aura", Config.angelAura.enabled, function(v)
+    Config.angelAura.enabled = v
+    if v then buildAngelAura() else clearAngelAura() end
+end)
+colorPicker(angelPage, "Angel aura color", Config.angelAura, "color", function() clearAngelAura(); buildAngelAura() end)
+sliderRow(angelPage, "Size", 0.5, 2, Config.angelAura.size, "x", function(v) Config.angelAura.size = v end)
+sliderRow(angelPage, "Rays", 6, 24, Config.angelAura.rays, "", function(v) Config.angelAura.rays = math.floor(v) end)
+sliderRow(angelPage, "Spin", 0, 90, Config.angelAura.spin, " deg/s", function(v) Config.angelAura.spin = v end)
+toggleRow(angelPage, "Pulse", Config.angelAura.pulse, function(v) Config.angelAura.pulse = v end)
+
+-- updateExpansion11
+local _origUpdateExpansion11 = updateExpansion
+updateExpansion = function(dt)
+    if _origUpdateExpansion11 then pcall(_origUpdateExpansion11, dt) end
+    updateAngelWings(dt)
+    updateAngelAura(dt)
+end
+
+function initExpansion11()
+    buildAngelWings()
+    buildAngelAura()
+    print("Expansion 11 loaded: angel wings, angel aura")
 end
 end
 
