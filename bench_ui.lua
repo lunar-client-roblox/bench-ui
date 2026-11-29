@@ -115,6 +115,16 @@ local Config = {
         stormIntensity = 1,
         windDirection = 0,
     },
+    crosshair = {
+        enabled = false,
+        imageId = "",
+        size = 46,
+        rotation = 0,
+        spin = 0,
+        color = Color3.fromRGB(0, 255, 200),
+        rainbow = true,
+        transparency = 0,
+    },
     cosmetic = {
         selected = 1,
         hold = 1,
@@ -145,6 +155,7 @@ local Config = {
             x = 0, y = 0, z = 0,
             scale = 1,
             spin = 45,
+            flap = 1,
         },
         dragonwings = {
             enabled = false,
@@ -152,6 +163,7 @@ local Config = {
             x = 0, y = 0, z = 0,
             scale = 1,
             spin = 60,
+            flap = 1.35,
         },
         crown = {
             enabled = false,
@@ -166,6 +178,21 @@ local Config = {
             x = 0, y = 0, z = 0,
             scale = 1,
             spin = 70,
+            mode = 2,
+            distance = 3.2,
+            height = 0.8,
+            fireTrail = false,
+        },
+        firedragon = {
+            enabled = false,
+            color = Color3.fromRGB(255, 95, 25),
+            x = 0, y = 0, z = 0,
+            scale = 1,
+            spin = 70,
+            mode = 2,
+            distance = 3.2,
+            height = 0.8,
+            fireTrail = true,
         },
         trident = {
             enabled = false,
@@ -463,29 +490,7 @@ local function saveSettings()
     if not ok then
         return nil
     end
-    
-
---// extra config fields added for 10k+ line milestone
-Config.misc.rainbowSpeed = 1
-Config.misc.moonPhase = 0
-Config.misc.timeScale = 1
-Config.misc.showFPS = false
-Config.aspectRatio = 1.77
-
--- Extra UI note for milestone (moved to GUI section later)
-
-
-
---// extra config fields added for 10k+ line milestone
-Config.misc.rainbowSpeed = 1
-Config.misc.moonPhase = 0
-Config.misc.timeScale = 1
-Config.misc.showFPS = false
-Config.aspectRatio = 1.77
-
--- Extra UI note for milestone (moved to GUI section later)
-
-if getgenv then
+    if getgenv then
         pcall(function()
             getgenv().BenchUISettings = encoded
         end)
@@ -499,14 +504,14 @@ if getgenv then
     end
     return encoded
 end
-
 local function applySettingsData(data)
     if type(data) ~= "table" then
         return false
     end
     local decoded = fromData(data)
     for _, key in ipairs({
-        "gui", "aim", "esp", "sky", "jump", "walk", "orbit", "cosmetic", "yt",
+        "gui", "aim", "esp", "sky", "jump", "walk", "orbit", "crosshair",
+        "cosmetic", "yt",
     }) do
         if decoded[key] ~= nil and type(decoded[key]) ~= "table" then
             return false
@@ -519,7 +524,7 @@ local function applySettingsData(data)
     if decoded.cosmetic then
         for _, key in ipairs({
             "hat", "halo", "wizard", "wings", "dragonwings", "crown", "dragon",
-            "trident", "thorhammer", "scythe",
+            "firedragon", "trident", "thorhammer", "scythe",
         }) do
             if decoded.cosmetic[key] ~= nil
                 and type(decoded.cosmetic[key]) ~= "table" then
@@ -566,13 +571,16 @@ local function applySettingsData(data)
     Config.jump.color = keepColor(Config.jump.color, Color3.fromRGB(255, 220, 80))
     Config.walk.color = keepColor(Config.walk.color, Color3.fromRGB(255, 120, 60))
     Config.orbit.color = keepColor(Config.orbit.color, Color3.fromRGB(255, 220, 80))
+    Config.crosshair.color = keepColor(Config.crosshair.color, Color3.fromRGB(0, 255, 200))
 
-    Config.cosmetic.selected = math.floor(math.clamp(tonumber(Config.cosmetic.selected) or 1, 1, 10))
+    Config.cosmetic.selected = math.floor(math.clamp(tonumber(Config.cosmetic.selected) or 1, 1, 11))
     Config.aim.mode = math.floor(math.clamp(tonumber(Config.aim.mode) or 1, 1, #AIM_MODES))
     Config.aim.part = math.floor(math.clamp(tonumber(Config.aim.part) or 1, 1, #AIM_PARTS))
     Config.aim.fov = math.clamp(tonumber(Config.aim.fov) or 220, 80, 600)
     Config.aim.smooth = math.clamp(tonumber(Config.aim.smooth) or 6, 1, 20)
     Config.aim.predict = math.clamp(tonumber(Config.aim.predict) or 0, 0, 30)
+    Config.aim.hitboxScale = math.clamp(tonumber(Config.aim.hitboxScale) or 1, 1, 3)
+    Config.aim.predictionType = math.clamp(tonumber(Config.aim.predictionType) or 1, 1, 3)
     Config.esp.style = math.floor(math.clamp(tonumber(Config.esp.style) or 1, 1, #ESP_STYLES))
     Config.esp.targetSpin = math.clamp(tonumber(Config.esp.targetSpin) or 90, 0, 720)
     Config.sky.type = math.floor(math.clamp(tonumber(Config.sky.type) or 1, 1, #SKY_NAMES))
@@ -584,52 +592,56 @@ local function applySettingsData(data)
     Config.walk.brightness = math.clamp(tonumber(Config.walk.brightness) or 1.5, 0.4, 3)
     Config.walk.rate = math.clamp(tonumber(Config.walk.rate) or 1, 0.2, 3)
     Config.walk.length = math.clamp(tonumber(Config.walk.length) or 1, 0.4, 3)
-    Config.mist.enabled = false
+    Config.mist.enabled = Config.mist.enabled == true
     Config.mist.density = math.clamp(tonumber(Config.mist.density) or 0.1, 0, 1)
-    Config.mist.color = Config.mist.color or Color3.fromRGB(100, 100, 150)
-    Config.mist.enabled = false
-    Config.mist.density = math.clamp(tonumber(Config.mist.density) or 0.1, 0, 1)
-    Config.mist.color = Config.mist.color or Color3.fromRGB(100, 100, 150)
+    Config.mist.color = keepColor(Config.mist.color, Color3.fromRGB(100, 100, 150))
     Config.orbit.kind = math.floor(math.clamp(tonumber(Config.orbit.kind) or 1, 1, #ORBIT_KINDS))
     Config.orbit.stormIntensity = math.clamp(tonumber(Config.orbit.stormIntensity) or 1, 1, 5)
     Config.orbit.stormAngle = math.clamp(tonumber(Config.orbit.stormAngle) or 0, 0, 360)
-    Config.mist.density = math.clamp(tonumber(Config.mist.density) or 0.1, 0, 1)
-    Config.mist.color = Config.mist.color or Color3.fromRGB(100, 100, 150)
+    Config.orbit.windDirection = math.clamp(tonumber(Config.orbit.windDirection) or 0, 0, 360)
     Config.orbit.count = math.clamp(tonumber(Config.orbit.count) or 8, 1, 10)
     Config.orbit.radius = math.clamp(tonumber(Config.orbit.radius) or 3.5, 2, 80)
     Config.orbit.size = math.clamp(tonumber(Config.orbit.size) or 1, 1, 3)
+    Config.orbit.persistent = Config.orbit.persistent == true
     Config.jump.ringTime = math.clamp(tonumber(Config.jump.ringTime) or 3, 0.5, 10)
     Config.jump.ringSize = math.clamp(tonumber(Config.jump.ringSize) or 5, 2, 16)
     Config.cosmetic.hold = math.floor(math.clamp(tonumber(Config.cosmetic.hold) or 1, 1, 3))
+    Config.crosshair.enabled = Config.crosshair.enabled == true
+    Config.crosshair.imageId = tostring(Config.crosshair.imageId or "")
+    Config.crosshair.size = math.clamp(tonumber(Config.crosshair.size) or 46, 8, 300)
+    Config.crosshair.rotation = math.clamp(tonumber(Config.crosshair.rotation) or 0, -360, 360)
+    Config.crosshair.spin = math.clamp(tonumber(Config.crosshair.spin) or 0, 0, 720)
+    Config.crosshair.rainbow = Config.crosshair.rainbow == true
+    Config.crosshair.transparency = math.clamp(tonumber(Config.crosshair.transparency) or 0, 0, 1)
     Config.yt.volume = math.clamp(tonumber(Config.yt.volume) or 60, 0, 200)
     Config.yt.hubX = math.clamp(tonumber(Config.yt.hubX) or 0.62, 0, 1)
     Config.yt.hubY = math.clamp(tonumber(Config.yt.hubY) or 0.68, 0, 1)
-    if #Config.yt.tracks == 0 then
-        Config.yt.index = 1
-    else
-        Config.yt.index = math.floor(math.clamp(tonumber(Config.yt.index) or 1, 1, #Config.yt.tracks))
-    Config.misc.showFPS = false
-    Config.misc.antiAimDetect = false
+    Config.misc.showFPS = Config.misc.showFPS == true
+    Config.misc.antiAimDetect = Config.misc.antiAimDetect == true
+    Config.misc.fogEnabled = Config.misc.fogEnabled == true
+    Config.misc.godMode = Config.misc.godMode == true
+    Config.misc.infiniteAmmo = Config.misc.infiniteAmmo == true
+    Config.misc.moonPhase = math.clamp(tonumber(Config.misc.moonPhase) or 0, 0, 7)
+    Config.misc.timeScale = math.clamp(tonumber(Config.misc.timeScale) or 1, 0.1, 4)
+    Config.misc.rainbowSpeed = math.clamp(tonumber(Config.misc.rainbowSpeed) or 1, 0.1, 4)
     Config.aspectRatio = math.clamp(tonumber(Config.aspectRatio) or 1.77, 1, 3)
-    Config.misc.fogEnabled = false
-    Config.misc.godMode = false
-    Config.misc.infiniteAmmo = false
-    Config.misc.moonPhase = 0
-    Config.misc.timeScale = 1
-    Config.misc.rainbowSpeed = 1
-    end
 
     for _, key in ipairs({
         "hat", "halo", "wizard", "wings", "dragonwings", "crown", "dragon",
-        "trident", "thorhammer", "scythe",
+        "firedragon", "trident", "thorhammer", "scythe",
     }) do
         local c = Config.cosmetic[key]
         if type(c) == "table" then
-            c.x = tonumber(c.x) or 0
-            c.y = tonumber(c.y) or 0
-            c.z = tonumber(c.z) or 0
+            c.x = math.clamp(tonumber(c.x) or 0, -8, 8)
+            c.y = math.clamp(tonumber(c.y) or 0, -8, 8)
+            c.z = math.clamp(tonumber(c.z) or 0, -8, 8)
             c.scale = math.clamp(tonumber(c.scale) or 1, 0.5, 8)
             c.spin = math.clamp(tonumber(c.spin) or 0, 0, 360)
+            c.flap = math.clamp(tonumber(c.flap) or 1, 0, 3)
+            c.mode = math.floor(math.clamp(tonumber(c.mode) or 2, 1, 2))
+            c.distance = math.clamp(tonumber(c.distance) or 3.2, 1.2, 10)
+            c.height = math.clamp(tonumber(c.height) or 0.8, -1, 6)
+            c.fireTrail = c.fireTrail ~= false
             c.enabled = c.enabled == true
             if typeof(c.color) ~= "Color3" then
                 c.color = Color3.fromRGB(120, 180, 255)
@@ -705,6 +717,7 @@ local function applySettingsData(data)
     return true
 end
 
+
 local function loadSettings()
     local rawList = {}
     local rf = execEnv.readfile
@@ -771,6 +784,128 @@ local espGui = new("ScreenGui", {
     DisplayOrder = 50,
     ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 }, parentGui())
+
+--// custom crosshair (center screen)
+do
+local function initCrosshair()
+local crossGui = new("ScreenGui", {
+    Name = "BenchCrosshair",
+    ResetOnSpawn = false,
+    IgnoreGuiInset = true,
+    DisplayOrder = 90,
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+}, parentGui())
+
+local crossRoot = new("Frame", {
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.5),
+    Size = UDim2.fromOffset(46, 46),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    Visible = false,
+    ZIndex = 5,
+}, crossGui)
+
+local crossImage = new("ImageLabel", {
+    Size = UDim2.fromScale(1, 1),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    Image = "",
+    ImageColor3 = Config.crosshair.color,
+    ImageTransparency = Config.crosshair.transparency,
+    ScaleType = Enum.ScaleType.Fit,
+    Visible = false,
+    ZIndex = 6,
+}, crossRoot)
+
+local crossFallback = new("Frame", {
+    Size = UDim2.fromScale(1, 1),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    ZIndex = 6,
+}, crossRoot)
+
+local crossArms = {}
+local function crossArm(px, py, sx, sy)
+    local arm = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(px, py),
+        Size = UDim2.fromScale(sx, sy),
+        BackgroundColor3 = Config.crosshair.color,
+        BackgroundTransparency = Config.crosshair.transparency,
+        BorderSizePixel = 0,
+        ZIndex = 6,
+    }, crossFallback)
+    crossArms[#crossArms + 1] = arm
+    return arm
+end
+crossArm(0.5, 0.26, 0.035, 0.24)
+crossArm(0.5, 0.74, 0.035, 0.24)
+crossArm(0.26, 0.5, 0.24, 0.035)
+crossArm(0.74, 0.5, 0.24, 0.035)
+local crossDot = new("Frame", {
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.5),
+    Size = UDim2.fromScale(0.075, 0.075),
+    BackgroundColor3 = Config.crosshair.color,
+    BackgroundTransparency = Config.crosshair.transparency,
+    BorderSizePixel = 0,
+    ZIndex = 7,
+}, crossFallback)
+corner(crossDot, 4)
+
+local function normalizeCrosshairId(value)
+    local raw = string.gsub(tostring(value or ""), "%s", "")
+    if raw == "" then
+        return ""
+    end
+    raw = string.gsub(raw, "rbxassetid://", "")
+    raw = string.gsub(raw, "rbxassetid:", "")
+    if string.match(raw, "^%d+$") then
+        return "rbxassetid://" .. raw
+    end
+    if string.match(raw, "^rbxasset://") or string.match(raw, "^https?://") then
+        return raw
+    end
+    return "rbxassetid://" .. raw
+end
+
+local function updateCrosshair()
+    local cfg = Config.crosshair
+    crossRoot.Visible = cfg.enabled == true
+    if not cfg.enabled then
+        return
+    end
+    local size = math.clamp(tonumber(cfg.size) or 46, 8, 300)
+    crossRoot.Size = UDim2.fromOffset(size, size)
+    crossRoot.Rotation = (tonumber(cfg.rotation) or 0)
+        + (tick() * (tonumber(cfg.spin) or 0)) % 360
+    local col = cfg.color
+    if cfg.rainbow then
+        col = Color3.fromHSV(
+            (tick() * 0.22 * (Config.misc.rainbowSpeed or 1)) % 1,
+            0.88,
+            1
+        )
+    end
+    local id = normalizeCrosshairId(cfg.imageId)
+    crossImage.Image = id
+    crossImage.Visible = id ~= ""
+    crossFallback.Visible = id == ""
+    crossImage.ImageColor3 = col
+    crossImage.ImageTransparency = math.clamp(cfg.transparency or 0, 0, 1)
+    for _, arm in ipairs(crossArms) do
+        arm.BackgroundColor3 = col
+        arm.BackgroundTransparency = math.clamp(cfg.transparency or 0, 0, 1)
+    end
+    crossDot.BackgroundColor3 = col
+    crossDot.BackgroundTransparency = math.clamp(cfg.transparency or 0, 0, 1)
+end
+    ui.updateCrosshair = updateCrosshair
+    ui.crossGui = crossGui
+end
+initCrosshair()
+end
 
 --// launcher icon
 local icon = new("TextButton", {
@@ -2040,16 +2175,14 @@ local MUSIC_FOLDER = "BenchUI_Music"
 
 --// cosmetic page
 local COSMETIC_DEFS = {
-    -- Expanded cosmetic categories
-    dragonwings = { key = "dragonwings", label = "Dragon Wings", desc = "Red dragon fan", cat = "wing" },
-    -- More categories can be added here
     { key = "hat", label = "China Hat", desc = "Wide flat cone", cat = "head" },
-    { key = "halo", label = "Energy Halo", desc = "Energy ring", cat = "head" },
+    { key = "halo", label = "Frost Halo", desc = "Layered ice ring + snowflakes", cat = "head" },
     { key = "wizard", label = "Wizard Hat", desc = "Tall purple star", cat = "head" },
     { key = "wings", label = "Energy Wings", desc = "Big neon blades", cat = "wing" },
-    { key = "dragonwings", label = "Dragon Wings", desc = "Red dragon fan", cat = "wing" },
+    { key = "dragonwings", label = "Dragon Wings", desc = "Bones, claws + membrane", cat = "wing" },
     { key = "crown", label = "Energy Crown", desc = "Five spikes", cat = "head" },
-    { key = "dragon", label = "Dragon Pet", desc = "Floating neon pet", cat = "pet" },
+    { key = "dragon", label = "Neon Dragon", desc = "Animated flying pet", cat = "pet" },
+    { key = "firedragon", label = "Fire Dragon", desc = "Fire trail when moving", cat = "pet" },
     { key = "trident", label = "Energy Trident", desc = "Three-prong spear", cat = "hand" },
     { key = "thorhammer", label = "Thor Hammer", desc = "Lightning mallet", cat = "hand" },
     { key = "scythe", label = "Energy Scythe", desc = "Curved blade", cat = "hand" },
@@ -2188,6 +2321,7 @@ end))
 ui.refreshPreviewBodyBtn = refreshPreviewBodyBtn
 
 local HOLD_MODES = { "Forward", "Side", "Up" }
+local PET_MODES = { "Orbit", "Follow" }
 local COS_CATS = {
     { key = "head", label = "HAT" },
     { key = "wing", label = "WING" },
@@ -2468,52 +2602,19 @@ new("UIListLayout", {
 -- Expanded cosmetic controls
 renderCosControls = function()
     local def = COSMETIC_DEFS[Config.cosmetic.selected]
+    if not def then
+        return
+    end
     local cfg = Config.cosmetic[def.key]
-    -- Clear existing controls
+    if not cfg then
+        return
+    end
     for _, child in ipairs(cosControls:GetChildren()) do
         if not child:IsA("UIListLayout") then
             child:Destroy()
         end
     end
     section(cosControls, def.label)
-    -- Hold style for hand items
-    if def.cat == "hand" then
-        cycleRow(cosControls, "Hold style", HOLD_MODES, Config.cosmetic.hold, function(i)
-            Config.cosmetic.hold = i
-        end)
-        note(cosControls,
-            "Forward = nam ngang chi ra truoc, Side = nam ngang quay ra ngoai, "
-            .. "Up = dung. Dung Pos X / Y / Z va Size de canh chinh.", 34)
-    elseif def.key == "wings" or def.key == "dragonwings" then
-        sliderRow(cosControls, "Flap speed", 0, 360, cfg.spin, " deg/s", function(v)
-            cfg.spin = v
-        end)
-        note(cosControls,
-            "Chon mon ben tren, bat Equip roi chinh vi tri / mau / scale. "
-            .. "Keo o 3D preview de xoay. Them cac phan tai wing de tinh thanh hoa.", 30)
-    else
-        sliderRow(cosControls, "Spin", 0, 360, cfg.spin, " deg/s", function(v)
-            cfg.spin = v
-        end)
-        note(cosControls,
-            "Chon mon ben tren, bat Equip roi chinh vi tri / mau / scale. "
-            .. "Keo o 3D preview de xoay.", 30)
-    end
-
-    -- New cosmetic options
-    sliderRow(cosControls, "Pos X", -5, 5, cfg.x, " stud", function(v)
-        cfg.x = v
-    end)
-    sliderRow(cosControls, "Pos Y", -3, 3, cfg.y, " stud", function(v)
-        cfg.y = v
-    end)
-    sliderRow(cosControls, "Pos Z", -3, 3, cfg.z, " stud", function(v)
-        cfg.z = v
-    end)
-    sliderRow(cosControls, "Size", 1, 8, cfg.scale, "x", function(v)
-        cfg.scale = v
-        cosmeticRefresh()
-    end)
     toggleRow(cosControls, "Equip", cfg.enabled, function(v)
         cfg.enabled = v
         cosmeticRefresh()
@@ -2524,19 +2625,20 @@ renderCosControls = function()
         refreshCosCards()
         refreshCosThumbs(true)
     end)
-    sliderRow(cosControls, "Pos X", -3, 3, cfg.x, " stud", function(v)
-        cfg.x = v
-    end)
-    sliderRow(cosControls, "Pos Y", -3, 3, cfg.y, " stud", function(v)
-        cfg.y = v
-    end)
-    sliderRow(cosControls, "Pos Z", -3, 3, cfg.z, " stud", function(v)
-        cfg.z = v
-    end)
-    sliderRow(cosControls, "Size", 1, 8, cfg.scale, "x", function(v)
+    sliderRow(cosControls, "Size", 0.4, 8, cfg.scale, "x", function(v)
         cfg.scale = v
         cosmeticRefresh()
     end)
+    sliderRow(cosControls, "Pos X", -5, 5, cfg.x, " stud", function(v)
+        cfg.x = v
+    end)
+    sliderRow(cosControls, "Pos Y", -3, 5, cfg.y, " stud", function(v)
+        cfg.y = v
+    end)
+    sliderRow(cosControls, "Pos Z", -5, 5, cfg.z, " stud", function(v)
+        cfg.z = v
+    end)
+
     if def.cat == "hand" then
         cycleRow(cosControls, "Hold style", HOLD_MODES, Config.cosmetic.hold, function(i)
             Config.cosmetic.hold = i
@@ -2544,13 +2646,38 @@ renderCosControls = function()
         note(cosControls,
             "Forward = nam ngang chi ra truoc, Side = nam ngang quay ra ngoai, "
             .. "Up = dung. Dung Pos X / Y / Z va Size de canh chinh.", 34)
-    elseif def.key == "wings" or def.key == "dragonwings" then
+    elseif def.cat == "wing" then
         sliderRow(cosControls, "Flap speed", 0, 360, cfg.spin, " deg/s", function(v)
             cfg.spin = v
         end)
+        sliderRow(cosControls, "Flap amount", 0, 3, cfg.flap or 1, "x", function(v)
+            cfg.flap = v
+        end)
         note(cosControls,
-            "Chon mon ben tren, bat Equip roi chinh vi tri / mau / scale. "
-            .. "Keo o 3D preview de xoay.", 30)
+            "Canh rong co xuong, mong canh, vuot va dao dong theo tung dot. "
+            .. "Flap amount cang cao canh dap cang manh.", 32)
+    elseif def.cat == "pet" then
+        cycleRow(cosControls, "Pet mode", PET_MODES, cfg.mode or 2, function(i)
+            cfg.mode = i
+        end)
+        sliderRow(cosControls, "Follow distance", 1.5, 8, cfg.distance or 3.2, " stud", function(v)
+            cfg.distance = v
+        end)
+        sliderRow(cosControls, "Hover height", -1, 5, cfg.height or 0.8, " stud", function(v)
+            cfg.height = v
+        end)
+        sliderRow(cosControls, "Orbit / flap speed", 0, 240, cfg.spin or 70, " deg/s", function(v)
+            cfg.spin = v
+        end)
+        if def.key == "firedragon" then
+            toggleRow(cosControls, "Fire trail", cfg.fireTrail ~= false, function(v)
+                cfg.fireTrail = v
+            end)
+        end
+        note(cosControls,
+            "Orbit = bay vong quanh chu. Follow = bam theo sau lung, co do tre, "
+            .. "nghieng nguoi khi doi huong. Pet khong dinh vao nguoi va khong "
+            .. "bay len troi khi chu nhay.", 46)
     else
         sliderRow(cosControls, "Spin", 0, 360, cfg.spin, " deg/s", function(v)
             cfg.spin = v
@@ -2559,6 +2686,18 @@ renderCosControls = function()
             "Chon mon ben tren, bat Equip roi chinh vi tri / mau / scale. "
             .. "Keo o 3D preview de xoay.", 30)
     end
+
+    buttonRow(cosControls, "RESET TRANSFORM", Color3.fromRGB(34, 38, 50), function()
+        cfg.x, cfg.y, cfg.z = 0, 0, 0
+        cfg.scale = 1
+        cfg.spin = def.cat == "pet" and 70 or (def.cat == "wing" and 60 or 30)
+        cfg.flap = 1
+        cfg.mode = 2
+        cfg.distance = 3.2
+        cfg.height = 0.8
+        cosmeticRefresh()
+        renderCosControls()
+    end)
 end
 
 refreshCosCards()
@@ -3681,6 +3820,43 @@ sliderRow(pages.gui, "Image fade", 0, 100, math.floor((1 - Config.gui.imageTrans
     Config.gui.imageTransparency = 1 - v / 100
     applyTheme()
 end)
+
+section(pages.gui, "custom crosshair")
+toggleRow(pages.gui, "Crosshair", Config.crosshair.enabled, function(v)
+    Config.crosshair.enabled = v
+    ui.updateCrosshair()
+end)
+textInputRow(pages.gui, "Image id", "rbxassetid or id", Config.crosshair.imageId, function(text)
+    Config.crosshair.imageId = text
+    ui.updateCrosshair()
+end)
+sliderRow(pages.gui, "Size", 8, 300, Config.crosshair.size, "px", function(v)
+    Config.crosshair.size = v
+    ui.updateCrosshair()
+end)
+sliderRow(pages.gui, "Rotation", 0, 360, math.floor(Config.crosshair.rotation % 360), "°", function(v)
+    Config.crosshair.rotation = v
+    ui.updateCrosshair()
+end)
+sliderRow(pages.gui, "Spin", 0, 720, Config.crosshair.spin, " deg/s", function(v)
+    Config.crosshair.spin = v
+    ui.updateCrosshair()
+end)
+toggleRow(pages.gui, "Rainbow", Config.crosshair.rainbow, function(v)
+    Config.crosshair.rainbow = v
+    ui.updateCrosshair()
+end)
+colorPicker(pages.gui, "Crosshair color", Config.crosshair, "color", function()
+    ui.updateCrosshair()
+end)
+sliderRow(pages.gui, "Opacity", 0, 100, math.floor((1 - Config.crosshair.transparency) * 100), "%", function(v)
+    Config.crosshair.transparency = 1 - v / 100
+    ui.updateCrosshair()
+end)
+note(pages.gui,
+    "Dan ID anh Roblox (chi so hoac rbxassetid://...) de thay tam ngam. "
+    .. "Neu bo trong se dung tam ngam 4 canh mac dinh. Size / Rotation / "
+    .. "Spin / Rainbow deu chinh truc tiep tren man hinh.", 44)
 
 buttonRow(pages.gui, "RESET GUI", Color3.fromRGB(40, 32, 20), function()
     Config.gui.font = 1
@@ -8631,6 +8807,9 @@ track(RunService.RenderStepped:Connect(function(dt)
     updateWalk(dt)
     updateOrbit(dt)
     updateCosmetics(dt)
+    if ui.updateCrosshair then
+        ui.updateCrosshair()
+    end
     if ytUpdateHub then
         ytUpdateHub()
     end
@@ -8722,6 +8901,11 @@ unload = function()
     end)
     pcall(function()
         espGui:Destroy()
+    end)
+    pcall(function()
+        if ui.crossGui then
+            ui.crossGui:Destroy()
+        end
     end)
     pcall(function()
         targetHighlight:Destroy()
