@@ -9605,7 +9605,8 @@ local function initCosmeticsAndMusic()
     if initExpansion4 then pcall(initExpansion4) end
     if initExpansion5 then pcall(initExpansion5) end
     if initExpansion6 then pcall(initExpansion6) end
-    if initExpansion6 then pcall(initExpansion6) end
+    if initExpansion7 then pcall(initExpansion7) end
+    if initExpansion7 then pcall(initExpansion7) end
     if ui.refreshCosThumbs then
         pcall(ui.refreshCosThumbs)
     end
@@ -12703,6 +12704,339 @@ end
     if Config.voidSky.enabled then buildVoid() end
     if Config.galaxySky.enabled then buildGalaxy() end
     print("Expansion 6 loaded: void sky, galaxy sky")
+end
+
+
+function initExpansion7()
+--// ============================================================
+--// EXPANSION 7: EXTRA SKIES (SUNSET, UNDERWATER, DESERT, CYBERPUNK) + HEAT SHIMMER
+--// ============================================================
+
+Config.extraSky = Config.extraSky or {
+    enabled = false,
+    type = 1, -- 1 sunset, 2 underwater, 3 desert, 4 cyberpunk
+    intensity = 1,
+}
+
+local extraSkyFolder = nil
+local extraSkyEmitters = {}
+
+local function clearExtraSky()
+    if extraSkyFolder then pcall(function() extraSkyFolder:Destroy() end) end
+    extraSkyFolder = nil
+    extraSkyEmitters = {}
+end
+
+local function buildSunset()
+    clearExtraSky()
+    if not Config.extraSky.enabled or Config.extraSky.type ~= 1 then return end
+    extraSkyFolder = new("Folder", { Name = "BenchSunset" }, fxFolder)
+    local folder = extraSkyFolder
+    -- gradient bands
+    local colors = { Color3.fromRGB(255, 120, 60), Color3.fromRGB(255, 180, 80), Color3.fromRGB(255, 100, 120), Color3.fromRGB(180, 80, 160), Color3.fromRGB(60, 40, 120) }
+    for i, col in ipairs(colors) do
+        local part = new("Part", {
+            Name = "SunsetBand" .. i,
+            Size = Vector3.new(300, 2, 300),
+            Transparency = 0.3 + i*0.08,
+            Anchored = true,
+            CanCollide = false,
+            CanQuery = false,
+            CanTouch = false,
+            CastShadow = false,
+            Material = Enum.Material.Neon,
+            Color = col,
+            CFrame = CFrame.new(0, 40 + i*12, 0),
+        }, folder)
+        new("ParticleEmitter", {
+            Name = "SunsetGlow",
+            Texture = "rbxasset://textures/particles/smoke_main.dds",
+            Color = ColorSequence.new(col, col:Lerp(Color3.new(1,1,1), 0.3)),
+            Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 20), NumberSequenceKeypoint.new(1, 30) }),
+            Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0.9) }),
+            Lifetime = NumberRange.new(10, 10),
+            Speed = NumberRange.new(0, 0),
+            SpreadAngle = Vector2.new(180, 180),
+            Rate = 2,
+            LightEmission = 0.4,
+        }, part)
+    end
+    -- sun disc
+    local sun = new("Part", {
+        Name = "SunsetSun",
+        Size = Vector3.new(25, 25, 1),
+        Transparency = 0.05,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+        Material = Enum.Material.Neon,
+        Color = Color3.fromRGB(255, 160, 60),
+        Shape = Enum.PartType.Cylinder,
+    }, folder)
+    sun.CFrame = CFrame.new(0, 30, -120) * CFrame.Angles(0, 0, math.rad(90))
+    new("PointLight", { Brightness = 3, Range = 200, Color = Color3.fromRGB(255, 160, 60) }, sun)
+end
+
+local function buildUnderwater()
+    clearExtraSky()
+    if not Config.extraSky.enabled or Config.extraSky.type ~= 2 then return end
+    extraSkyFolder = new("Folder", { Name = "BenchUnderwater" }, fxFolder)
+    local folder = extraSkyFolder
+    local col = Color3.fromRGB(40, 120, 180)
+    -- caustics light rays
+    for i = 1, 8 do
+        local ang = (i-1) * math.pi / 4
+        local part = new("Part", {
+            Name = "Caustic" .. i,
+            Size = Vector3.new(0.6, 0.6, 60),
+            Transparency = 0.7,
+            Anchored = true,
+            CanCollide = false,
+            CanQuery = false,
+            CanTouch = false,
+            CastShadow = false,
+            Material = Enum.Material.Neon,
+            Color = Color3.fromRGB(120, 200, 255),
+            CFrame = CFrame.new(math.cos(ang)*15, 20, math.sin(ang)*15) * CFrame.Angles(math.rad(90), 0, ang),
+        }, folder)
+        new("ParticleEmitter", {
+            Name = "CausticGlow",
+            Texture = "rbxasset://textures/particles/sparkles_main.dds",
+            Color = ColorSequence.new(Color3.fromRGB(120, 200, 255), Color3.fromRGB(200, 240, 255)),
+            Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 4) }),
+            Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0.9) }),
+            Lifetime = NumberRange.new(2, 4),
+            Speed = NumberRange.new(0, 0),
+            SpreadAngle = Vector2.new(180, 180),
+            Rate = 3,
+            LightEmission = 0.8,
+        }, part)
+    end
+    -- floating bubbles
+    local bubblePart = new("Part", {
+        Name = "BubblePart",
+        Size = Vector3.new(40, 40, 40),
+        Transparency = 1,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+    }, folder)
+    new("ParticleEmitter", {
+        Name = "Bubbles",
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        Color = ColorSequence.new(Color3.fromRGB(200, 240, 255), Color3.fromRGB(255, 255, 255)),
+        Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(0.5, 0.6), NumberSequenceKeypoint.new(1, 0.2) }),
+        Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0.9) }),
+        Lifetime = NumberRange.new(2, 5),
+        Speed = NumberRange.new(1, 3),
+        SpreadAngle = Vector2.new(180, 180),
+        Acceleration = Vector3.new(0, 1.5, 0),
+        Rate = 15,
+        LightEmission = 0.6,
+        RotSpeed = NumberRange.new(-30, 30),
+    }, bubblePart)
+    bubblePart._emitter = nil
+    extraSkyEmitters[#extraSkyEmitters+1] = bubblePart
+    -- lighting
+    pcall(function()
+        Lighting.Ambient = Color3.fromRGB(40, 90, 140)
+        Lighting.OutdoorAmbient = Color3.fromRGB(60, 130, 180)
+        Lighting.FogColor = Color3.fromRGB(30, 80, 130)
+        Lighting.FogEnd = 80
+    end)
+end
+
+local function buildDesert()
+    clearExtraSky()
+    if not Config.extraSky.enabled or Config.extraSky.type ~= 3 then return end
+    extraSkyFolder = new("Folder", { Name = "BenchDesert" }, fxFolder)
+    local folder = extraSkyFolder
+    -- heat shimmer particles
+    local part = new("Part", {
+        Name = "HeatShimmerPart",
+        Size = Vector3.new(80, 20, 80),
+        Transparency = 1,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+    }, folder)
+    new("ParticleEmitter", {
+        Name = "HeatShimmer",
+        Texture = "rbxasset://textures/particles/smoke_main.dds",
+        Color = ColorSequence.new(Color3.fromRGB(255, 240, 200), Color3.fromRGB(255, 220, 180)),
+        Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 6), NumberSequenceKeypoint.new(1, 10) }),
+        Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.92), NumberSequenceKeypoint.new(0.5, 0.88), NumberSequenceKeypoint.new(1, 1) }),
+        Lifetime = NumberRange.new(2, 4),
+        Speed = NumberRange.new(0.5, 1.5),
+        SpreadAngle = Vector2.new(180, 180),
+        Acceleration = Vector3.new(0, 0.3, 0),
+        Rate = 8,
+        LightEmission = 0.1,
+        RotSpeed = NumberRange.new(-10, 10),
+    }, part)
+    extraSkyEmitters[#extraSkyEmitters+1] = part
+    -- sand particles
+    local sandPart = new("Part", {
+        Name = "SandPart",
+        Size = Vector3.new(60, 10, 60),
+        Transparency = 1,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+    }, folder)
+    new("ParticleEmitter", {
+        Name = "Sand",
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        Color = ColorSequence.new(Color3.fromRGB(220, 180, 120), Color3.fromRGB(180, 140, 90)),
+        Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 0.1) }),
+        Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 1) }),
+        Lifetime = NumberRange.new(2, 5),
+        Speed = NumberRange.new(3, 8),
+        SpreadAngle = Vector2.new(180, 180),
+        Acceleration = Vector3.new(2, -0.5, 0),
+        Rate = 25,
+        LightEmission = 0.2,
+    }, sandPart)
+    extraSkyEmitters[#extraSkyEmitters+1] = sandPart
+    pcall(function()
+        Lighting.Ambient = Color3.fromRGB(180, 150, 100)
+        Lighting.OutdoorAmbient = Color3.fromRGB(220, 190, 140)
+        Lighting.FogColor = Color3.fromRGB(230, 200, 150)
+        Lighting.FogEnd = 200
+        Lighting.ExposureCompensation = 1.2
+    end)
+end
+
+local function buildCyberpunk()
+    clearExtraSky()
+    if not Config.extraSky.enabled or Config.extraSky.type ~= 4 then return end
+    extraSkyFolder = new("Folder", { Name = "BenchCyberpunk" }, fxFolder)
+    local folder = extraSkyFolder
+    -- neon grid lines
+    local neonColors = { Color3.fromRGB(255, 0, 200), Color3.fromRGB(0, 255, 255), Color3.fromRGB(255, 255, 0) }
+    for i = 1, 8 do
+        local ang = (i-1) * math.pi / 4
+        local r = 60
+        local part = new("Part", {
+            Name = "NeonGrid" .. i,
+            Size = Vector3.new(0.3, 0.3, 120),
+            Transparency = 0.2,
+            Anchored = true,
+            CanCollide = false,
+            CanQuery = false,
+            CanTouch = false,
+            CastShadow = false,
+            Material = Enum.Material.Neon,
+            Color = neonColors[(i % 3) + 1],
+            CFrame = CFrame.new(math.cos(ang)*r/2, 30, math.sin(ang)*r/2) * CFrame.Angles(0, ang, 0),
+        }, folder)
+        new("ParticleEmitter", {
+            Name = "NeonGlow",
+            Texture = "rbxasset://textures/particles/sparkles_main.dds",
+            Color = ColorSequence.new(neonColors[(i % 3) + 1], neonColors[(i % 3) + 1]:Lerp(Color3.new(1,1,1), 0.5)),
+            Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0.2) }),
+            Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0.8) }),
+            Lifetime = NumberRange.new(2, 4),
+            Speed = NumberRange.new(0, 0),
+            SpreadAngle = Vector2.new(180, 180),
+            Rate = 4,
+            LightEmission = 1,
+        }, part)
+        new("PointLight", { Brightness = 2, Range = 40, Color = neonColors[(i % 3) + 1] }, part)
+    end
+    -- holographic particles
+    local holoPart = new("Part", {
+        Name = "HoloPart",
+        Size = Vector3.new(80, 40, 80),
+        Transparency = 1,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+    }, folder)
+    new("ParticleEmitter", {
+        Name = "Holograms",
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        Color = ColorSequence.new(Color3.fromRGB(0, 255, 255), Color3.fromRGB(255, 0, 255)),
+        Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0.1) }),
+        Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) }),
+        Lifetime = NumberRange.new(1, 2),
+        Speed = NumberRange.new(0.5, 2),
+        SpreadAngle = Vector2.new(180, 180),
+        Acceleration = Vector3.new(0, 0.5, 0),
+        Rate = 20,
+        LightEmission = 1,
+        RotSpeed = NumberRange.new(-90, 90),
+    }, holoPart)
+    extraSkyEmitters[#extraSkyEmitters+1] = holoPart
+    pcall(function()
+        Lighting.Ambient = Color3.fromRGB(40, 20, 60)
+        Lighting.OutdoorAmbient = Color3.fromRGB(80, 40, 120)
+        Lighting.FogColor = Color3.fromRGB(20, 10, 40)
+        Lighting.FogEnd = 120
+        Lighting.ExposureCompensation = 1.0
+    end)
+end
+
+local function buildExtraSky()
+    clearExtraSky()
+    if not Config.extraSky.enabled then return end
+    local t = Config.extraSky.type
+    if t == 1 then buildSunset()
+    elseif t == 2 then buildUnderwater()
+    elseif t == 3 then buildDesert()
+    elseif t == 4 then buildCyberpunk()
+    end
+end
+
+local function updateExtraSky(dt)
+    if not Config.extraSky.enabled then
+        clearExtraSky()
+        return
+    end
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    -- keep emitters near camera
+    for _, part in ipairs(extraSkyEmitters) do
+        if part and part.Parent then
+            local pos = cam.CFrame.Position
+            part.CFrame = CFrame.new(pos.X, pos.Y + 10, pos.Z)
+        end
+    end
+end
+
+--// UI
+local extraPage = pages.render or pages.gui
+section(extraPage, "extra skies")
+toggleRow(extraPage, "Extra sky", Config.extraSky.enabled, function(v)
+    Config.extraSky.enabled = v
+    if v then buildExtraSky() else clearExtraSky() end
+end)
+cycleRow(extraPage, "Extra sky type", { "Sunset", "Underwater", "Desert", "Cyberpunk" }, Config.extraSky.type, function(i)
+    Config.extraSky.type = i
+    buildExtraSky()
+end)
+sliderRow(extraPage, "Intensity", 0.2, 2, Config.extraSky.intensity, "x", function(v) Config.extraSky.intensity = v end)
+note(extraPage, "Sunset: hoang hon. Underwater: caustics + bubbles. Desert: heat shimmer + sand. Cyberpunk: neon grid + holograms.", 34)
+
+-- updateExpansion7
+local _origUpdateExpansion7 = updateExpansion
+updateExpansion = function(dt)
+    if _origUpdateExpansion7 then pcall(_origUpdateExpansion7, dt) end
+    updateExtraSky(dt)
+end
+
+    if Config.extraSky.enabled then buildExtraSky() end
+    print("Expansion 7 loaded: sunset, underwater, desert, cyberpunk")
 end
 
 end
