@@ -9356,7 +9356,7 @@ local function initCosmeticsAndMusic()
         local rootPos = root.Position
         local rootCF = root.CFrame
         local floor = humanoid and humanoid.FloorMaterial
-        local grounded = true
+        local grounded = humanoid ~= nil
         if floor ~= nil then
             grounded = floor ~= Enum.Material.Air
         end
