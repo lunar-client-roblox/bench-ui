@@ -9945,6 +9945,7 @@ local function initCosmeticsAndMusic()
     if initExpansion13 then pcall(initExpansion13) end
     if initExpansion14 then pcall(initExpansion14) end
     if initExpansion15 then pcall(initExpansion15) end
+    if initExpansion16 then pcall(initExpansion16) end
     if ui.refreshCosThumbs then
         pcall(ui.refreshCosThumbs)
     end
@@ -30199,6 +30200,955 @@ end
 
 end
 end
+
+function initExpansion16()
+--// ============================================================
+--// EXPANSION 16: GIANT AURA RNG + SATURN ORB + WEATHER SHADER + MINECRAFT FOG V2
+--// Inspired by attached videos and Aura RNG community visuals
+--// ============================================================
+
+Config.giantAura = Config.giantAura or {
+    enabled = false, selected = 1, size = 1, spin = 45,
+    rainbow = false, color = Color3.fromRGB(190, 90, 255),
+    rings = true, halos = true, groundRunes = true, beams = true,
+    spikes = true, particles = true, glow = true, pulse = true,
+    haloHeight = 3.2, groundRadius = 5, opacity = 0.35,
+}
+Config.saturnOrb = Config.saturnOrb or {
+    enabled = false, color = Color3.fromRGB(120, 200, 255),
+    color2 = Color3.fromRGB(255, 255, 255), size = 1,
+    spin = 60, tilt = 24, particles = true, glow = true,
+}
+Config.weatherShader = Config.weatherShader or {
+    enabled = false, wetGloss = 0.7, reflectColor = Color3.fromRGB(150, 180, 255),
+    puddleRate = 20, snowAccum = 0.5, sparkle = true,
+}
+Config.mcFogV2 = Config.mcFogV2 or {
+    enabled = false, color = Color3.fromRGB(130, 150, 190),
+    density = 0.5, start = 10, height = 8, haze = 0.6,
+    animate = true, flowSpeed = 1, layers = 3,
+}
+
+local PREMIUM_AURAS = {
+    [1] = {
+        name = "Celestial",
+        rarity = "Celestial",
+        color = Color3.fromRGB(255, 215, 100),
+        color2 = Color3.fromRGB(255, 120, 200),
+        accent = Color3.fromRGB(255, 255, 180),
+        rings = 4, beams = 8, spikes = 12,
+        particles = 60, size = 0.94, glow = 2.4,
+        spin = 22, pulse = 1.48,
+        halos = 4, groundRunes = 1,
+    },
+    [2] = {
+        name = "Equinox",
+        rarity = "Mythic",
+        color = Color3.fromRGB(120, 255, 180),
+        color2 = Color3.fromRGB(255, 100, 200),
+        accent = Color3.fromRGB(200, 255, 220),
+        rings = 5, beams = 10, spikes = 16,
+        particles = 70, size = 0.98, glow = 2.6,
+        spin = 129, pulse = 2.34,
+        halos = 5, groundRunes = 2,
+    },
+    [3] = {
+        name = "Solstice",
+        rarity = "Legendary",
+        color = Color3.fromRGB(255, 140, 60),
+        color2 = Color3.fromRGB(255, 240, 120),
+        accent = Color3.fromRGB(255, 200, 80),
+        rings = 4, beams = 8, spikes = 12,
+        particles = 55, size = 1.0, glow = 2.5,
+        spin = 112, pulse = 2.03,
+        halos = 3, groundRunes = 1,
+    },
+    [4] = {
+        name = "Aurora",
+        rarity = "Epic",
+        color = Color3.fromRGB(80, 255, 200),
+        color2 = Color3.fromRGB(160, 100, 255),
+        accent = Color3.fromRGB(200, 255, 240),
+        rings = 3, beams = 6, spikes = 10,
+        particles = 45, size = 0.92, glow = 2.2,
+        spin = 100, pulse = 0.84,
+        halos = 5, groundRunes = 1,
+    },
+    [5] = {
+        name = "Galaxy",
+        rarity = "Legendary",
+        color = Color3.fromRGB(100, 80, 220),
+        color2 = Color3.fromRGB(220, 100, 255),
+        accent = Color3.fromRGB(180, 180, 255),
+        rings = 6, beams = 12, spikes = 18,
+        particles = 80, size = 1.05, glow = 2.8,
+        spin = 26, pulse = 1.18,
+        halos = 2, groundRunes = 3,
+    },
+    [6] = {
+        name = "Nebula",
+        rarity = "Mythic",
+        color = Color3.fromRGB(180, 60, 220),
+        color2 = Color3.fromRGB(255, 120, 180),
+        accent = Color3.fromRGB(220, 160, 255),
+        rings = 5, beams = 10, spikes = 14,
+        particles = 65, size = 1.0, glow = 2.6,
+        spin = 74, pulse = 1.78,
+        halos = 2, groundRunes = 1,
+    },
+    [7] = {
+        name = "Starlight",
+        rarity = "Rare",
+        color = Color3.fromRGB(200, 220, 255),
+        color2 = Color3.fromRGB(255, 255, 255),
+        accent = Color3.fromRGB(180, 200, 255),
+        rings = 3, beams = 5, spikes = 8,
+        particles = 35, size = 0.85, glow = 2.0,
+        spin = 97, pulse = 1.5,
+        halos = 3, groundRunes = 2,
+    },
+    [8] = {
+        name = "Cosmic",
+        rarity = "Celestial",
+        color = Color3.fromRGB(90, 120, 255),
+        color2 = Color3.fromRGB(200, 80, 255),
+        accent = Color3.fromRGB(140, 180, 255),
+        rings = 7, beams = 14, spikes = 20,
+        particles = 90, size = 1.1, glow = 3.0,
+        spin = 110, pulse = 1.43,
+        halos = 2, groundRunes = 3,
+    },
+    [9] = {
+        name = "Eternal",
+        rarity = "Divine",
+        color = Color3.fromRGB(255, 230, 150),
+        color2 = Color3.fromRGB(255, 180, 80),
+        accent = Color3.fromRGB(255, 255, 200),
+        rings = 8, beams = 16, spikes = 24,
+        particles = 100, size = 1.15, glow = 3.2,
+        spin = 75, pulse = 2.15,
+        halos = 2, groundRunes = 2,
+    },
+    [10] = {
+        name = "Infinity",
+        rarity = "Mythic",
+        color = Color3.fromRGB(120, 255, 255),
+        color2 = Color3.fromRGB(255, 120, 255),
+        accent = Color3.fromRGB(200, 255, 255),
+        rings = 6, beams = 12, spikes = 18,
+        particles = 85, size = 1.08, glow = 2.9,
+        spin = 103, pulse = 1.68,
+        halos = 2, groundRunes = 3,
+    },
+    [11] = {
+        name = "Void",
+        rarity = "Legendary",
+        color = Color3.fromRGB(30, 20, 60),
+        color2 = Color3.fromRGB(120, 60, 200),
+        accent = Color3.fromRGB(80, 40, 140),
+        rings = 5, beams = 10, spikes = 14,
+        particles = 60, size = 1.0, glow = 2.7,
+        spin = 47, pulse = 2.06,
+        halos = 2, groundRunes = 3,
+    },
+    [12] = {
+        name = "Supernova",
+        rarity = "Celestial",
+        color = Color3.fromRGB(255, 200, 100),
+        color2 = Color3.fromRGB(255, 80, 120),
+        accent = Color3.fromRGB(255, 240, 180),
+        rings = 7, beams = 14, spikes = 22,
+        particles = 95, size = 1.12, glow = 3.1,
+        spin = 64, pulse = 1.56,
+        halos = 5, groundRunes = 1,
+    },
+    [13] = {
+        name = "Blackhole",
+        rarity = "Divine",
+        color = Color3.fromRGB(20, 10, 40),
+        color2 = Color3.fromRGB(180, 80, 255),
+        accent = Color3.fromRGB(100, 50, 160),
+        rings = 8, beams = 16, spikes = 24,
+        particles = 110, size = 1.2, glow = 3.4,
+        spin = 96, pulse = 1.76,
+        halos = 2, groundRunes = 3,
+    },
+    [14] = {
+        name = "Solar",
+        rarity = "Legendary",
+        color = Color3.fromRGB(255, 160, 40),
+        color2 = Color3.fromRGB(255, 80, 20),
+        accent = Color3.fromRGB(255, 220, 100),
+        rings = 5, beams = 10, spikes = 14,
+        particles = 60, size = 1.0, glow = 2.5,
+        spin = 123, pulse = 1.05,
+        halos = 5, groundRunes = 2,
+    },
+    [15] = {
+        name = "Lunar",
+        rarity = "Epic",
+        color = Color3.fromRGB(180, 200, 255),
+        color2 = Color3.fromRGB(220, 240, 255),
+        accent = Color3.fromRGB(200, 220, 255),
+        rings = 4, beams = 8, spikes = 12,
+        particles = 50, size = 0.95, glow = 2.3,
+        spin = 92, pulse = 1.85,
+        halos = 2, groundRunes = 3,
+    },
+    [16] = {
+        name = "Eclipse",
+        rarity = "Mythic",
+        color = Color3.fromRGB(60, 30, 100),
+        color2 = Color3.fromRGB(255, 120, 60),
+        accent = Color3.fromRGB(140, 80, 180),
+        rings = 6, beams = 12, spikes = 18,
+        particles = 80, size = 1.05, glow = 2.9,
+        spin = 70, pulse = 1.97,
+        halos = 4, groundRunes = 2,
+    },
+    [17] = {
+        name = "AuroraBorealis",
+        rarity = "Epic",
+        color = Color3.fromRGB(60, 255, 180),
+        color2 = Color3.fromRGB(120, 180, 255),
+        accent = Color3.fromRGB(180, 255, 220),
+        rings = 4, beams = 8, spikes = 14,
+        particles = 55, size = 0.98, glow = 2.4,
+        spin = 113, pulse = 0.82,
+        halos = 2, groundRunes = 2,
+    },
+    [18] = {
+        name = "Rainbow",
+        rarity = "Rare",
+        color = Color3.fromRGB(255, 80, 80),
+        color2 = Color3.fromRGB(80, 255, 80),
+        accent = Color3.fromRGB(80, 80, 255),
+        rings = 3, beams = 6, spikes = 10,
+        particles = 45, size = 0.9, glow = 2.2,
+        spin = 112, pulse = 1.33,
+        halos = 3, groundRunes = 1,
+    },
+    [19] = {
+        name = "Phantom",
+        rarity = "Legendary",
+        color = Color3.fromRGB(200, 200, 220),
+        color2 = Color3.fromRGB(100, 100, 140),
+        accent = Color3.fromRGB(160, 160, 200),
+        rings = 5, beams = 10, spikes = 14,
+        particles = 65, size = 1.0, glow = 2.6,
+        spin = 22, pulse = 1.69,
+        halos = 4, groundRunes = 2,
+    },
+    [20] = {
+        name = "Chroma",
+        rarity = "Celestial",
+        color = Color3.fromRGB(255, 100, 200),
+        color2 = Color3.fromRGB(100, 200, 255),
+        accent = Color3.fromRGB(255, 200, 100),
+        rings = 7, beams = 14, spikes = 20,
+        particles = 90, size = 1.1, glow = 3.0,
+        spin = 43, pulse = 1.48,
+        halos = 5, groundRunes = 1,
+    },
+    [21] = {
+        name = "Matrix",
+        rarity = "Epic",
+        color = Color3.fromRGB(60, 255, 100),
+        color2 = Color3.fromRGB(20, 180, 60),
+        accent = Color3.fromRGB(120, 255, 150),
+        rings = 4, beams = 8, spikes = 12,
+        particles = 55, size = 0.95, glow = 2.4,
+        spin = 45, pulse = 1.28,
+        halos = 2, groundRunes = 2,
+    },
+    [22] = {
+        name = "Glitch",
+        rarity = "Rare",
+        color = Color3.fromRGB(255, 60, 180),
+        color2 = Color3.fromRGB(60, 255, 200),
+        accent = Color3.fromRGB(200, 80, 255),
+        rings = 3, beams = 6, spikes = 10,
+        particles = 45, size = 0.9, glow = 2.2,
+        spin = 127, pulse = 2.2,
+        halos = 4, groundRunes = 1,
+    },
+    [23] = {
+        name = "Dream",
+        rarity = "Epic",
+        color = Color3.fromRGB(200, 160, 255),
+        color2 = Color3.fromRGB(255, 200, 240),
+        accent = Color3.fromRGB(220, 180, 255),
+        rings = 4, beams = 8, spikes = 12,
+        particles = 50, size = 0.95, glow = 2.3,
+        spin = 103, pulse = 0.81,
+        halos = 3, groundRunes = 2,
+    },
+    [24] = {
+        name = "Reality",
+        rarity = "Divine",
+        color = Color3.fromRGB(255, 255, 255),
+        color2 = Color3.fromRGB(200, 200, 255),
+        accent = Color3.fromRGB(255, 240, 240),
+        rings = 8, beams = 16, spikes = 24,
+        particles = 105, size = 1.15, glow = 3.3,
+        spin = 100, pulse = 1.16,
+        halos = 3, groundRunes = 3,
+    },
+    [25] = {
+        name = "Time",
+        rarity = "Celestial",
+        color = Color3.fromRGB(120, 180, 255),
+        color2 = Color3.fromRGB(200, 120, 255),
+        accent = Color3.fromRGB(160, 200, 255),
+        rings = 6, beams = 12, spikes = 18,
+        particles = 85, size = 1.08, glow = 2.9,
+        spin = 24, pulse = 1.91,
+        halos = 4, groundRunes = 3,
+    },
+    [26] = {
+        name = "Space",
+        rarity = "Mythic",
+        color = Color3.fromRGB(40, 60, 140),
+        color2 = Color3.fromRGB(120, 80, 220),
+        accent = Color3.fromRGB(80, 100, 180),
+        rings = 6, beams = 12, spikes = 18,
+        particles = 80, size = 1.05, glow = 2.8,
+        spin = 123, pulse = 1.72,
+        halos = 4, groundRunes = 1,
+    },
+    [27] = {
+        name = "Chaos",
+        rarity = "Legendary",
+        color = Color3.fromRGB(255, 60, 60),
+        color2 = Color3.fromRGB(255, 180, 40),
+        accent = Color3.fromRGB(255, 100, 80),
+        rings = 5, beams = 10, spikes = 16,
+        particles = 70, size = 1.0, glow = 2.7,
+        spin = 57, pulse = 0.84,
+        halos = 5, groundRunes = 3,
+    },
+    [28] = {
+        name = "Order",
+        rarity = "Celestial",
+        color = Color3.fromRGB(200, 220, 255),
+        color2 = Color3.fromRGB(255, 255, 255),
+        accent = Color3.fromRGB(220, 240, 255),
+        rings = 7, beams = 14, spikes = 20,
+        particles = 90, size = 1.1, glow = 3.0,
+        spin = 71, pulse = 2.33,
+        halos = 4, groundRunes = 1,
+    },
+    [29] = {
+        name = "Divine",
+        rarity = "Divine",
+        color = Color3.fromRGB(255, 240, 180),
+        color2 = Color3.fromRGB(255, 220, 100),
+        accent = Color3.fromRGB(255, 255, 220),
+        rings = 9, beams = 18, spikes = 26,
+        particles = 115, size = 1.2, glow = 3.5,
+        spin = 44, pulse = 1.85,
+        halos = 5, groundRunes = 2,
+    },
+    [30] = {
+        name = "Olympian",
+        rarity = "Divine",
+        color = Color3.fromRGB(220, 200, 255),
+        color2 = Color3.fromRGB(180, 160, 255),
+        accent = Color3.fromRGB(240, 230, 255),
+        rings = 8, beams = 16, spikes = 24,
+        particles = 105, size = 1.15, glow = 3.3,
+        spin = 107, pulse = 2.14,
+        halos = 3, groundRunes = 2,
+    },
+    [31] = {
+        name = "Titan",
+        rarity = "Legendary",
+        color = Color3.fromRGB(160, 120, 80),
+        color2 = Color3.fromRGB(220, 180, 120),
+        accent = Color3.fromRGB(190, 150, 100),
+        rings = 5, beams = 10, spikes = 14,
+        particles = 65, size = 1.0, glow = 2.6,
+        spin = 107, pulse = 2.0,
+        halos = 3, groundRunes = 2,
+    },
+    [32] = {
+        name = "Starfall",
+        rarity = "Epic",
+        color = Color3.fromRGB(180, 200, 255),
+        color2 = Color3.fromRGB(255, 255, 255),
+        accent = Color3.fromRGB(200, 220, 255),
+        rings = 4, beams = 8, spikes = 12,
+        particles = 55, size = 0.95, glow = 2.4,
+        spin = 81, pulse = 1.42,
+        halos = 3, groundRunes = 3,
+    },
+    [33] = {
+        name = "Meteor",
+        rarity = "Rare",
+        color = Color3.fromRGB(255, 140, 60),
+        color2 = Color3.fromRGB(255, 80, 40),
+        accent = Color3.fromRGB(255, 180, 100),
+        rings = 3, beams = 6, spikes = 10,
+        particles = 40, size = 0.9, glow = 2.2,
+        spin = 110, pulse = 0.88,
+        halos = 4, groundRunes = 3,
+    },
+    [34] = {
+        name = "Comet",
+        rarity = "Epic",
+        color = Color3.fromRGB(120, 200, 255),
+        color2 = Color3.fromRGB(200, 240, 255),
+        accent = Color3.fromRGB(160, 220, 255),
+        rings = 4, beams = 8, spikes = 12,
+        particles = 50, size = 0.95, glow = 2.3,
+        spin = 69, pulse = 2.28,
+        halos = 5, groundRunes = 3,
+    },
+    [35] = {
+        name = "Phoenix",
+        rarity = "Mythic",
+        color = Color3.fromRGB(255, 100, 40),
+        color2 = Color3.fromRGB(255, 220, 60),
+        accent = Color3.fromRGB(255, 140, 60),
+        rings = 6, beams = 12, spikes = 18,
+        particles = 80, size = 1.05, glow = 2.9,
+        spin = 121, pulse = 1.74,
+        halos = 4, groundRunes = 2,
+    },
+    [36] = {
+        name = "Dragon",
+        rarity = "Celestial",
+        color = Color3.fromRGB(120, 40, 180),
+        color2 = Color3.fromRGB(255, 80, 60),
+        accent = Color3.fromRGB(180, 60, 200),
+        rings = 7, beams = 14, spikes = 20,
+        particles = 90, size = 1.1, glow = 3.1,
+        spin = 92, pulse = 1.29,
+        halos = 4, groundRunes = 3,
+    },
+}
+
+--// ---------- GIANT AURA ----------
+local giantAuraModel = nil
+local giantAuraParts = {}
+local giantAuraEmitters = {}
+
+local function clearGiantAura()
+    if giantAuraModel then pcall(function() giantAuraModel:Destroy() end) end
+    giantAuraModel = nil
+    giantAuraParts = {}
+    giantAuraEmitters = {}
+end
+
+local function giantColor()
+    if Config.giantAura.rainbow then
+        return Color3.fromHSV((tick() * 0.18) % 1, 0.75, 1)
+    end
+    return Config.giantAura.color
+end
+
+local function giantCylinder(model, radius, thickness, y, rotY, rotX, zRot, col, trans)
+    local p = fxPart(model,
+        Vector3.new(thickness, radius * 2, radius * 2),
+        CFrame.new(0, y, 0) * CFrame.Angles(rotX or 0, rotY or 0, math.rad(90) + (zRot or 0)),
+        col, trans, Enum.Material.Neon, Enum.PartType.Cylinder)
+    giantAuraParts[#giantAuraParts + 1] = p
+    return p
+end
+
+local function buildGiantAura()
+    clearGiantAura()
+    if not Config.giantAura.enabled then return end
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local def = PREMIUM_AURAS[Config.giantAura.selected or 1] or PREMIUM_AURAS[1]
+    if not def then return end
+    local model = new("Model", { Name = "GiantAuraRNG" }, fxFolder)
+    giantAuraModel = model
+    local scale = (def.size or 1) * (Config.giantAura.size or 1)
+    local col = giantColor()
+    local col2 = def.color2
+    local accent = def.accent
+    local opacity = Config.giantAura.opacity or 0.35
+
+    -- core glow ball
+    local core = fxPart(model, Vector3.new(1.1, 1.1, 1.1) * scale,
+        CFrame.new(0, 0, 0), col, 0.06, Enum.Material.Neon, Enum.PartType.Ball)
+    giantAuraParts[#giantAuraParts + 1] = core
+    fxPart(model, Vector3.new(0.6, 0.6, 0.6) * scale,
+        CFrame.new(0, 0, 0), Color3.new(1, 1, 1), 0, Enum.Material.Neon, Enum.PartType.Ball)
+
+    -- multiple horizontal rotating rings (video style)
+    if Config.giantAura.rings then
+        for i = 1, (def.rings or 4) do
+            local r = (2 + i * 0.9) * scale
+            local y = (i - 2) * 0.7 * scale
+            giantCylinder(model, r, 0.08 * scale, y, i * 0.8, 0, 0,
+                (i % 2 == 0) and col or col2, opacity + i * 0.04)
+            -- secondary tilted ring for depth
+            giantCylinder(model, r * 0.85, 0.05 * scale, y, i * 0.5, math.rad(18 + i * 4), 0,
+                accent, opacity + 0.2)
+        end
+    end
+
+    -- halo disk above head (umbrella-like glow from video)
+    if Config.giantAura.halos then
+        for i = 1, (def.halos or 3) do
+            local r = (2.5 + i * 0.8) * scale
+            local y = (Config.giantAura.haloHeight or 3.2) * scale + i * 0.3
+            giantCylinder(model, r, 0.06 * scale, y, i * 1.1, 0, 0, col2, opacity + 0.15)
+            giantCylinder(model, r * 0.7, 0.04 * scale, y + 0.2, -i * 0.9, math.rad(12), 0, accent, opacity + 0.25)
+        end
+        -- halo dome (sphere flattened)
+        local dome = fxPart(model, Vector3.new(3.2, 0.35, 3.2) * scale,
+            CFrame.new(0, (Config.giantAura.haloHeight or 3.2) * scale, 0),
+            col, 0.55, Enum.Material.Neon, Enum.PartType.Ball)
+        giantAuraParts[#giantAuraParts + 1] = dome
+    end
+
+    -- ground runes (energy circles on floor from video)
+    if Config.giantAura.groundRunes then
+        for i = 1, (def.groundRunes or 2) do
+            local r = (Config.giantAura.groundRadius or 5) * scale + i * 1.2
+            giantCylinder(model, r, 0.06 * scale, -2.85, i * 0.7, 0, 0, col2, opacity + 0.2)
+            -- rune spikes around circle
+            for j = 1, 8 do
+                local a = (j - 1) * math.pi / 4 + i * 0.3
+                local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+                local len = 0.6 * scale
+                local p = fxPart(model, Vector3.new(0.08, 0.08, len) * scale,
+                    CFrame.lookAt(dir * r, dir * r + dir), accent, opacity + 0.1,
+                    Enum.Material.Neon, Enum.PartType.Block)
+                giantAuraParts[#giantAuraParts + 1] = p
+            end
+        end
+    end
+
+    -- energy beams radiating outward
+    if Config.giantAura.beams then
+        for i = 1, (def.beams or 8) do
+            local a = (i - 1) * math.pi * 2 / math.max(def.beams, 1)
+            local dir = Vector3.new(math.cos(a), 0.25, math.sin(a))
+            local len = (2.8 + (i % 3) * 0.6) * scale
+            local mid = dir * (len * 0.5)
+            local p = fxPart(model, Vector3.new(0.1, 0.1, len) * scale,
+                CFrame.lookAt(mid, mid + dir), col2, opacity, Enum.Material.Neon, Enum.PartType.Block)
+            giantAuraParts[#giantAuraParts + 1] = p
+            local tip = fxPart(model, Vector3.new(0.24, 0.24, 0.24) * scale,
+                CFrame.new(dir * len), accent, 0.05, Enum.Material.Neon, Enum.PartType.Ball)
+            giantAuraParts[#giantAuraParts + 1] = tip
+        end
+    end
+
+    -- spikes
+    if Config.giantAura.spikes then
+        for i = 1, (def.spikes or 12) do
+            local a = (i - 1) * math.pi * 2 / math.max(def.spikes, 1)
+            local up = (i % 2 == 0) and 0.55 or -0.4
+            local dir = Vector3.new(math.cos(a), up, math.sin(a)).Unit
+            local len = (1.4 + (i % 4) * 0.3) * scale
+            local mid = dir * (len * 0.5)
+            local p = fxPart(model, Vector3.new(0.12, 0.12, len) * scale,
+                CFrame.lookAt(mid, mid + dir), (i % 3 == 0) and accent or col2, opacity + 0.1,
+                Enum.Material.Neon, Enum.PartType.Block)
+            giantAuraParts[#giantAuraParts + 1] = p
+        end
+    end
+
+    -- floating particles
+    if Config.giantAura.particles then
+        local em = new("ParticleEmitter", {
+            Name = "GiantAuraParticles",
+            Texture = "rbxasset://textures/particles/sparkles_main.dds",
+            Color = ColorSequence.new(col, col2),
+            Size = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.3 * scale),
+                NumberSequenceKeypoint.new(1, 0),
+            }),
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.15),
+                NumberSequenceKeypoint.new(1, 1),
+            }),
+            Lifetime = NumberRange.new(1.2, 2.6),
+            Speed = NumberRange.new(1, 5),
+            SpreadAngle = Vector2.new(180, 180),
+            Acceleration = Vector3.new(0, 1.2, 0),
+            Rate = def.particles or 60,
+            LightEmission = 1,
+            RotSpeed = NumberRange.new(-90, 90),
+        }, core)
+        giantAuraEmitters[#giantAuraEmitters + 1] = em
+    end
+
+    if Config.giantAura.glow then
+        new("PointLight", { Brightness = (def.glow or 1) * 3, Range = 25 * scale, Color = col }, core)
+        new("Highlight", { FillColor = col, OutlineColor = col2, FillTransparency = 0.6, OutlineTransparency = 0.3 }, model)
+    end
+end
+
+local function updateGiantAura(dt)
+    if not Config.giantAura.enabled then
+        clearGiantAura()
+        return
+    end
+    if not giantAuraModel then buildGiantAura() end
+    if not giantAuraModel then return end
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local t = tick()
+    local col = giantColor()
+    local def = PREMIUM_AURAS[Config.giantAura.selected or 1] or PREMIUM_AURAS[1]
+    local scale = def and ((def.size or 1) * (Config.giantAura.size or 1)) or 1
+    local spin = math.rad(Config.giantAura.spin or 45) * dt
+    local pulse = Config.giantAura.pulse and (1 + math.sin(t * (def and def.pulse or 1.5) * 2) * 0.06) or 1
+    giantAuraModel:PivotTo(root.CFrame * CFrame.Angles(0, t * spin, 0) * CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, 0))
+    for _, p in ipairs(giantAuraParts) do
+        if p and p.Parent then
+            if Config.giantAura.rainbow then p.Color = col end
+            local s = p.Size
+            if Config.giantAura.pulse and p.Name ~= "GiantCore" then
+                p.Size = Vector3.new(s.X * pulse, s.Y * pulse, s.Z * pulse)
+            end
+        end
+    end
+    for _, em in ipairs(giantAuraEmitters) do
+        if em and em.Parent then em.Color = ColorSequence.new(col, def and def.color2 or col) end
+    end
+end
+
+--// ---------- SATURN ORB V2 (like video 1) ----------
+local saturnOrbModel = nil
+local saturnParts = {}
+
+local function clearSaturnOrb()
+    if saturnOrbModel then pcall(function() saturnOrbModel:Destroy() end) end
+    saturnOrbModel = nil
+    saturnParts = {}
+end
+
+local function buildSaturnOrb()
+    clearSaturnOrb()
+    if not Config.saturnOrb.enabled then return end
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local model = new("Model", { Name = "SaturnOrbV2" }, fxFolder)
+    saturnOrbModel = model
+    local col = Config.saturnOrb.color
+    local col2 = Config.saturnOrb.color2
+    local s = Config.saturnOrb.size or 1
+    local tilt = math.rad(Config.saturnOrb.tilt or 24)
+
+    -- bright core
+    local core = fxPart(model, Vector3.new(1.2, 1.2, 1.2) * s, CFrame.new(0, 0, 0),
+        col, 0.02, Enum.Material.Neon, Enum.PartType.Ball)
+    saturnParts[#saturnParts + 1] = core
+    local inner = fxPart(model, Vector3.new(0.7, 0.7, 0.7) * s, CFrame.new(0, 0, 0),
+        Color3.new(1, 1, 1), 0, Enum.Material.Neon, Enum.PartType.Ball)
+    saturnParts[#saturnParts + 1] = inner
+
+    -- tilted Saturn rings (multiple layered discs)
+    for i = 1, 5 do
+        local r = (2.2 + i * 0.55) * s
+        local ring = fxPart(model, Vector3.new(0.05, r * 2, r * 2) * s,
+            CFrame.new(0, 0, 0) * CFrame.Angles(tilt, i * 0.6, math.rad(90)),
+            (i % 2 == 0) and col2 or col, 0.2 + i * 0.08, Enum.Material.Neon, Enum.PartType.Cylinder)
+        saturnParts[#saturnParts + 1] = ring
+    end
+
+    -- orbiting sparks around ring
+    for i = 1, 8 do
+        local a = (i - 1) * math.pi / 4
+        local dir = Vector3.new(math.cos(a), 0.2, math.sin(a))
+        local len = 3.2 * s
+        local p = fxPart(model, Vector3.new(0.12, 0.12, 0.12) * s,
+            CFrame.new(dir * len), col2, 0.05, Enum.Material.Neon, Enum.PartType.Ball)
+        saturnParts[#saturnParts + 1] = p
+    end
+
+    if Config.saturnOrb.particles then
+        new("ParticleEmitter", {
+            Name = "SaturnSparks",
+            Texture = "rbxasset://textures/particles/sparkles_main.dds",
+            Color = ColorSequence.new(col, col2),
+            Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25 * s), NumberSequenceKeypoint.new(1, 0) }),
+            Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) }),
+            Lifetime = NumberRange.new(0.8, 1.6), Speed = NumberRange.new(1, 4),
+            SpreadAngle = Vector2.new(180, 180), Rate = 30, LightEmission = 1,
+        }, core)
+    end
+    if Config.saturnOrb.glow then
+        new("PointLight", { Brightness = 3, Range = 20 * s, Color = col }, core)
+        new("Highlight", { FillColor = col, OutlineColor = col2, FillTransparency = 0.5, OutlineTransparency = 0.2 }, model)
+    end
+end
+
+local function updateSaturnOrb(dt)
+    if not Config.saturnOrb.enabled then clearSaturnOrb(); return end
+    if not saturnOrbModel then buildSaturnOrb() end
+    if not saturnOrbModel then return end
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local t = tick()
+    -- position above head like video
+    saturnOrbModel:PivotTo(root.CFrame * CFrame.new(0, 4.5 * (Config.saturnOrb.size or 1), 0)
+        * CFrame.Angles(0, t * math.rad(Config.saturnOrb.spin or 60), 0))
+end
+
+--// ---------- WEATHER SHADER V2 (rain wet-gloss + snow accumulation) ----------
+local weatherShaderFolder = nil
+local puddleParts = {}
+
+local function clearWeatherShader()
+    if weatherShaderFolder then pcall(function() weatherShaderFolder:Destroy() end) end
+    weatherShaderFolder = nil
+    puddleParts = {}
+end
+
+local function buildWeatherShader()
+    clearWeatherShader()
+    if not Config.weatherShader.enabled then return end
+    weatherShaderFolder = new("Folder", { Name = "BenchWeatherShader" }, fxFolder)
+    local folder = weatherShaderFolder
+    local gloss = math.clamp(Config.weatherShader.wetGloss or 0.7, 0, 1)
+    -- reflective puddles scattered around camera
+    for i = 1, 12 do
+        local a = (i - 1) * math.pi / 6
+        local r = 8 + (i % 4) * 4
+        local p = new("Part", {
+            Name = "WetPuddle" .. i,
+            Size = Vector3.new(3 + (i % 3), 0.02, 3 + (i % 2)),
+            CFrame = CFrame.new(math.cos(a) * r, 0.02, math.sin(a) * r),
+            Transparency = 0.9 - gloss * 0.55,
+            Anchored = true, CanCollide = false, CastShadow = false,
+            Material = Enum.Material.Glass,
+            Color = Config.weatherShader.reflectColor or Color3.fromRGB(150, 180, 255),
+        }, folder)
+        puddleParts[#puddleParts + 1] = p
+        if Config.weatherShader.sparkle then
+            new("ParticleEmitter", {
+                Name = "PuddleSparkle",
+                Texture = "rbxasset://textures/particles/sparkles_main.dds",
+                Color = ColorSequence.new(Color3.new(1, 1, 1), Config.weatherShader.reflectColor),
+                Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.12), NumberSequenceKeypoint.new(1, 0) }),
+                Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) }),
+                Lifetime = NumberRange.new(0.3, 0.7), Speed = NumberRange.new(0.2, 1),
+                SpreadAngle = Vector2.new(180, 180), Rate = Config.weatherShader.puddleRate or 20,
+                LightEmission = 1,
+            }, p)
+        end
+    end
+    -- snow accumulation layer (white translucent ground patches)
+    if Config.weather.snowAccum then
+        for i = 1, 8 do
+            local a = (i - 1) * math.pi / 4
+            local r = 6 + i * 2
+            local p = new("Part", {
+                Name = "SnowPatch" .. i,
+                Size = Vector3.new(4, 0.03, 4),
+                CFrame = CFrame.new(math.cos(a) * r, 0.03, math.sin(a) * r),
+                Transparency = 1 - math.clamp(Config.weatherShader.snowAccum or 0.5, 0, 1) * 0.7,
+                Anchored = true, CanCollide = false, CastShadow = false,
+                Material = Enum.Material.Snow, Color = Color3.new(1, 1, 1),
+            }, folder)
+            puddleParts[#puddleParts + 1] = p
+        end
+    end
+end
+
+local function updateWeatherShader(dt)
+    if not Config.weatherShader.enabled then clearWeatherShader(); return end
+    if not weatherShaderFolder then buildWeatherShader() end
+    if not weatherShaderFolder then return end
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    local pos = cam.CFrame.Position
+    for _, p in ipairs(puddleParts) do
+        if p and p.Parent then
+            local ox = tonumber(p:GetAttribute("ox")) or 0
+            local oz = tonumber(p:GetAttribute("oz")) or 0
+            p.CFrame = CFrame.new(pos.X + ox, 0.02, pos.Z + oz)
+        end
+    end
+end
+
+--// ---------- MINECRAFT FOG V2 (animated layered volumetric-style) ----------
+local mcFogFolder = nil
+local mcFogParts = {}
+
+local function clearMcFogV2()
+    if mcFogFolder then pcall(function() mcFogFolder:Destroy() end) end
+    mcFogFolder = nil
+    mcFogParts = {}
+end
+
+local function buildMcFogV2()
+    clearMcFogV2()
+    if not Config.mcFogV2.enabled then return end
+    mcFogFolder = new("Folder", { Name = "BenchMcFogV2" }, fxFolder)
+    local folder = mcFogFolder
+    local col = Config.mcFogV2.color
+    local layers = math.clamp(Config.mcFogV2.layers or 3, 1, 6)
+    for i = 1, layers do
+        local part = new("Part", {
+            Name = "McFogLayer" .. i,
+            Size = Vector3.new(160, 0.5, 160),
+            Transparency = 1,
+            Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
+            CastShadow = false,
+        }, folder)
+        local em = new("ParticleEmitter", {
+            Name = "McFogVolume" .. i,
+            Texture = "rbxasset://textures/particles/smoke_main.dds",
+            Color = ColorSequence.new(col, col:Lerp(Color3.new(1, 1, 1), 0.35)),
+            Size = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 8 + i * 2),
+                NumberSequenceKeypoint.new(0.5, 12 + i * 3),
+                NumberSequenceKeypoint.new(1, 16 + i * 4),
+            }),
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.92),
+                NumberSequenceKeypoint.new(0.5, 0.82),
+                NumberSequenceKeypoint.new(1, 1),
+            }),
+            Lifetime = NumberRange.new(6, 12), Speed = NumberRange.new(0.3, 1.5),
+            SpreadAngle = Vector2.new(180, 180),
+            Acceleration = Vector3.new(0.2, 0.1, 0.2),
+            Rate = 40 * math.clamp(Config.mcFogV2.density or 0.5, 0, 1),
+            LightEmission = 0.2, LightInfluence = 0.8,
+            RotSpeed = NumberRange.new(-10, 10),
+            EmissionDirection = Enum.NormalId.Top,
+        }, part)
+        part:SetAttribute("layer", i)
+        mcFogParts[#mcFogParts + 1] = part
+    end
+    -- apply lighting fog too
+    pcall(function()
+        Lighting.FogColor = col
+        Lighting.FogStart = Config.mcFogV2.start or 10
+        Lighting.FogEnd = 200
+    end)
+end
+
+local function updateMcFogV2(dt)
+    if not Config.mcFogV2.enabled then clearMcFogV2(); return end
+    if not mcFogParts or #mcFogParts == 0 then buildMcFogV2() end
+    if not mcFogFolder then return end
+    local cam = workspace.CurrentCamera
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local base = (root and root.Position) or (cam and cam.CFrame.Position) or Vector3.new(0, 0, 0)
+    local t = tick()
+    local speed = Config.mcFogV2.flowSpeed or 1
+    for _, part in ipairs(mcFogParts) do
+        if part and part.Parent then
+            local layer = tonumber(part:GetAttribute("layer")) or 1
+            local y = base.Y - 2 + (Config.mcFogV2.height or 8) * (layer / math.max(#mcFogParts, 1))
+            local driftX = Config.mcFogV2.animate and math.sin(t * 0.2 * speed + layer) * 3 or 0
+            local driftZ = Config.mcFogV2.animate and math.cos(t * 0.15 * speed + layer) * 3 or 0
+            part.CFrame = CFrame.new(base.X + driftX, y, base.Z + driftZ)
+            local em = part:FindFirstChildOfClass("ParticleEmitter")
+            if em then
+                em.Color = ColorSequence.new(Config.mcFogV2.color,
+                    Config.mcFogV2.color:Lerp(Color3.new(1, 1, 1), 0.35))
+                em.Rate = 40 * math.clamp(Config.mcFogV2.density or 0.5, 0, 1)
+            end
+        end
+    end
+end
+
+--// ---------- UI ----------
+local megaPage = pages.aura or pages.cosmetic
+section(megaPage, "GIANT AURA RNG (video style)")
+local auraNames16 = {}
+for _, d in ipairs(PREMIUM_AURAS) do auraNames16[#auraNames16 + 1] = d.name .. " [" .. d.rarity .. "]" end
+cycleRow(megaPage, "Premium aura", auraNames16, Config.giantAura.selected, function(i)
+    Config.giantAura.selected = i
+    clearGiantAura()
+end)
+toggleRow(megaPage, "Giant aura enable", Config.giantAura.enabled, function(v)
+    Config.giantAura.enabled = v
+    if v then buildGiantAura() else clearGiantAura() end
+end)
+colorPicker(megaPage, "Aura color", Config.giantAura, "color", function() clearGiantAura() end)
+toggleRow(megaPage, "Rainbow", Config.giantAura.rainbow, function(v) Config.giantAura.rainbow = v end)
+sliderRow(megaPage, "Aura size", 0.5, 3, Config.giantAura.size, "x", function(v) Config.giantAura.size = v end)
+sliderRow(megaPage, "Spin", 0, 360, Config.giantAura.spin, " deg/s", function(v) Config.giantAura.spin = v end)
+sliderRow(megaPage, "Halo height", 1, 8, Config.giantAura.haloHeight, " stud", function(v) Config.giantAura.haloHeight = v end)
+sliderRow(megaPage, "Ground radius", 2, 12, Config.giantAura.groundRadius, " stud", function(v) Config.giantAura.groundRadius = v end)
+sliderRow(megaPage, "Opacity", 0.05, 0.9, Config.giantAura.opacity, "", function(v) Config.giantAura.opacity = v; clearGiantAura() end)
+toggleRow(megaPage, "Rings", Config.giantAura.rings, function(v) Config.giantAura.rings = v; clearGiantAura() end)
+toggleRow(megaPage, "Halos", Config.giantAura.halos, function(v) Config.giantAura.halos = v; clearGiantAura() end)
+toggleRow(megaPage, "Ground runes", Config.giantAura.groundRunes, function(v) Config.giantAura.groundRunes = v; clearGiantAura() end)
+toggleRow(megaPage, "Beams", Config.giantAura.beams, function(v) Config.giantAura.beams = v; clearGiantAura() end)
+toggleRow(megaPage, "Spikes", Config.giantAura.spikes, function(v) Config.giantAura.spikes = v; clearGiantAura() end)
+toggleRow(megaPage, "Particles", Config.giantAura.particles, function(v) Config.giantAura.particles = v; clearGiantAura() end)
+toggleRow(megaPage, "Glow", Config.giantAura.glow, function(v) Config.giantAura.glow = v; clearGiantAura() end)
+toggleRow(megaPage, "Pulse", Config.giantAura.pulse, function(v) Config.giantAura.pulse = v end)
+note(megaPage, "36 premium aura RNG: Celestial, Equinox, Solstice, Galaxy, Nebula, Void, Supernova, Blackhole, Eternal...", 34)
+
+section(megaPage, "SATURN ORB V2 (video style)")
+toggleRow(megaPage, "Saturn orb", Config.saturnOrb.enabled, function(v)
+    Config.saturnOrb.enabled = v
+    if v then buildSaturnOrb() else clearSaturnOrb() end
+end)
+colorPicker(megaPage, "Orb color", Config.saturnOrb, "color", function() clearSaturnOrb() end)
+colorPicker(megaPage, "Orb color 2", Config.saturnOrb, "color2", function() clearSaturnOrb() end)
+sliderRow(megaPage, "Orb size", 0.4, 3, Config.saturnOrb.size, "x", function(v) Config.saturnOrb.size = v; clearSaturnOrb() end)
+sliderRow(megaPage, "Orb spin", 0, 360, Config.saturnOrb.spin, " deg/s", function(v) Config.saturnOrb.spin = v end)
+sliderRow(megaPage, "Ring tilt", -80, 80, Config.saturnOrb.tilt, " deg", function(v) Config.saturnOrb.tilt = v; clearSaturnOrb() end)
+toggleRow(megaPage, "Orb particles", Config.saturnOrb.particles, function(v) Config.saturnOrb.particles = v; clearSaturnOrb() end)
+toggleRow(megaPage, "Orb glow", Config.saturnOrb.glow, function(v) Config.saturnOrb.glow = v; clearSaturnOrb() end)
+
+local renderMega = pages.render or pages.gui
+section(renderMega, "WEATHER SHADER V2 (wet gloss)")
+toggleRow(renderMega, "Weather shader", Config.weatherShader.enabled, function(v)
+    Config.weatherShader.enabled = v
+    if v then buildWeatherShader() else clearWeatherShader() end
+end)
+sliderRow(renderMega, "Wet gloss", 0, 1, Config.weatherShader.wetGloss, "", function(v)
+    Config.weatherShader.wetGloss = v; clearWeatherShader()
+end)
+colorPicker(renderMega, "Reflect color", Config.weatherShader, "reflectColor", function() clearWeatherShader() end)
+sliderRow(renderMega, "Puddle rate", 0, 60, Config.weatherShader.puddleRate, "", function(v)
+    Config.weatherShader.puddleRate = v; clearWeatherShader()
+end)
+toggleRow(renderMega, "Snow accumulation", Config.weatherShader.snowAccum, function(v)
+    Config.weatherShader.snowAccum = v; clearWeatherShader()
+end)
+toggleRow(renderMega, "Puddle sparkle", Config.weatherShader.sparkle, function(v)
+    Config.weatherShader.sparkle = v; clearWeatherShader()
+end)
+
+section(renderMega, "MINECRAFT FOG V2 (animated)")
+toggleRow(renderMega, "MC fog V2", Config.mcFogV2.enabled, function(v)
+    Config.mcFogV2.enabled = v
+    if v then buildMcFogV2() else clearMcFogV2() end
+end)
+colorPicker(renderMega, "Fog V2 color", Config.mcFogV2, "color", function() clearMcFogV2() end)
+sliderRow(renderMega, "Fog V2 density", 0, 1, Config.mcFogV2.density, "", function(v) Config.mcFogV2.density = v end)
+sliderRow(renderMega, "Fog V2 start", 0, 100, Config.mcFogV2.start, " stud", function(v) Config.mcFogV2.start = v end)
+sliderRow(renderMega, "Fog V2 height", 1, 30, Config.mcFogV2.height, " stud", function(v) Config.mcFogV2.height = v end)
+sliderRow(renderMega, "Fog V2 haze", 0, 1, Config.mcFogV2.haze, "", function(v) Config.mcFogV2.haze = v end)
+sliderRow(renderMega, "Fog layers", 1, 6, Config.mcFogV2.layers, "", function(v) Config.mcFogV2.layers = v; clearMcFogV2() end)
+toggleRow(renderMega, "Fog animate", Config.mcFogV2.animate, function(v) Config.mcFogV2.animate = v end)
+sliderRow(renderMega, "Flow speed", 0.1, 3, Config.mcFogV2.flowSpeed, "x", function(v) Config.mcFogV2.flowSpeed = v end)
+
+local _origUpdateExpansion16 = updateExpansion
+updateExpansion = function(dt)
+    if _origUpdateExpansion16 then pcall(_origUpdateExpansion16, dt) end
+    updateGiantAura(dt)
+    updateSaturnOrb(dt)
+    updateWeatherShader(dt)
+    updateMcFogV2(dt)
+end
+
+    print("Expansion 16 loaded: 36 premium auras, Saturn orb, weather shader, MC fog V2")
+end
+
 initCosmeticsAndMusic()
 
 
