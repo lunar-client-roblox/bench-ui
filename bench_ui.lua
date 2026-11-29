@@ -9934,6 +9934,7 @@ local function initCosmeticsAndMusic()
     if initExpansion7 then pcall(initExpansion7) end
     if initExpansion8 then pcall(initExpansion8) end
     if initExpansion9 then pcall(initExpansion9) end
+    if initExpansion10 then pcall(initExpansion10) end
     if initExpansion8 then pcall(initExpansion8) end
     if ui.refreshCosThumbs then
         pcall(ui.refreshCosThumbs)
@@ -13900,6 +13901,375 @@ end
 function initExpansion9()
     buildTrail()
     print("Expansion 9 loaded: trail fx, hit flash, screen shake, rainbow sky")
+end
+end
+
+
+function initExpansion10()
+--// ============================================================
+--// EXPANSION 10: ICE/FIRE/LIGHTNING WINGS, CRYSTAL CROWN, VOID AURA, EXTRA COSMETICS
+--// ============================================================
+
+Config.iceWings = Config.iceWings or {
+    enabled = false,
+    color = Color3.fromRGB(180, 230, 255),
+    color2 = Color3.fromRGB(100, 180, 255),
+    size = 1,
+    flutter = true,
+}
+Config.fireWings = Config.fireWings or {
+    enabled = false,
+    color = Color3.fromRGB(255, 120, 30),
+    color2 = Color3.fromRGB(255, 40, 0),
+    size = 1,
+    flutter = true,
+}
+Config.lightningWings = Config.lightningWings or {
+    enabled = false,
+    color = Color3.fromRGB(200, 220, 255),
+    color2 = Color3.fromRGB(120, 160, 255),
+    size = 1,
+    flutter = true,
+}
+Config.crystalCrown = Config.crystalCrown or {
+    enabled = false,
+    color = Color3.fromRGB(200, 120, 255),
+    size = 1,
+    spin = 40,
+}
+Config.voidAura = Config.voidAura or {
+    enabled = false,
+    color = Color3.fromRGB(80, 0, 160),
+    size = 1,
+    spin = 30,
+}
+
+local function makeWings(name, color, color2, size, folder_name)
+    local char = LocalPlayer.Character
+    if not char then return nil end
+    local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+    if not torso then return nil end
+    local model = new("Model", { Name = name }, fxFolder)
+    local emitters = {}
+    for side = -1, 1, 2 do
+        local att = new("Attachment", { Name = name .. "Att", Position = Vector3.new(side * 0.7, 0.4, 0.2) }, torso)
+        local em = new("ParticleEmitter", {
+            Name = name .. "Flow",
+            Texture = "rbxasset://textures/particles/sparkles_main.dds",
+            Color = ColorSequence.new(color, color2),
+            Size = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.12 * size),
+                NumberSequenceKeypoint.new(0.5, 0.3 * size),
+                NumberSequenceKeypoint.new(1, 0),
+            }),
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.1),
+                NumberSequenceKeypoint.new(0.6, 0.4),
+                NumberSequenceKeypoint.new(1, 1),
+            }),
+            Lifetime = NumberRange.new(0.5, 1.0),
+            Speed = NumberRange.new(3, 7),
+            SpreadAngle = Vector2.new(10, 10),
+            Acceleration = Vector3.new(side * -1.5, 0.5, -2.5),
+            Rate = 35,
+            LightEmission = 1,
+            EmissionDirection = side == -1 and Enum.NormalId.Left or Enum.NormalId.Right,
+        }, att)
+        emitters[#emitters+1] = em
+    end
+    new("PointLight", { Brightness = 2, Range = 12, Color = color }, torso)
+    return { model = model, emitters = emitters, torso = torso, color = color, color2 = color2, size = size }
+end
+
+local iceWingsData = nil
+local fireWingsData = nil
+local lightningWingsData = nil
+
+local function clearIceWings()
+    if iceWingsData then
+        for _, e in ipairs(iceWingsData.emitters) do pcall(function() e:Destroy() end) end
+        if iceWingsData.model then pcall(function() iceWingsData.model:Destroy() end) end
+    end
+    iceWingsData = nil
+end
+local function buildIceWings()
+    clearIceWings()
+    if not Config.iceWings.enabled then return end
+    iceWingsData = makeWings("IceWings", Config.iceWings.color, Config.iceWings.color2, Config.iceWings.size or 1)
+end
+local function updateIceWings(dt)
+    if not Config.iceWings.enabled then clearIceWings(); return end
+    if not iceWingsData then buildIceWings() end
+    if iceWingsData then
+        for _, e in ipairs(iceWingsData.emitters) do
+            if e and e.Parent then e.Rate = 35 * (Config.iceWings.size or 1) end
+        end
+    end
+end
+
+local function clearFireWings()
+    if fireWingsData then
+        for _, e in ipairs(fireWingsData.emitters) do pcall(function() e:Destroy() end) end
+        if fireWingsData.model then pcall(function() fireWingsData.model:Destroy() end) end
+    end
+    fireWingsData = nil
+end
+local function buildFireWings()
+    clearFireWings()
+    if not Config.fireWings.enabled then return end
+    fireWingsData = makeWings("FireWings", Config.fireWings.color, Config.fireWings.color2, Config.fireWings.size or 1)
+end
+local function updateFireWings(dt)
+    if not Config.fireWings.enabled then clearFireWings(); return end
+    if not fireWingsData then buildFireWings() end
+    if fireWingsData then
+        for _, e in ipairs(fireWingsData.emitters) do
+            if e and e.Parent then e.Rate = 40 * (Config.fireWings.size or 1) end
+        end
+    end
+end
+
+local function clearLightningWings()
+    if lightningWingsData then
+        for _, e in ipairs(lightningWingsData.emitters) do pcall(function() e:Destroy() end) end
+        if lightningWingsData.model then pcall(function() lightningWingsData.model:Destroy() end) end
+    end
+    lightningWingsData = nil
+end
+local function buildLightningWings()
+    clearLightningWings()
+    if not Config.lightningWings.enabled then return end
+    lightningWingsData = makeWings("LightningWings", Config.lightningWings.color, Config.lightningWings.color2, Config.lightningWings.size or 1)
+end
+local function updateLightningWings(dt)
+    if not Config.lightningWings.enabled then clearLightningWings(); return end
+    if not lightningWingsData then buildLightningWings() end
+    if lightningWingsData then
+        for _, e in ipairs(lightningWingsData.emitters) do
+            if e and e.Parent then e.Rate = 50 * (Config.lightningWings.size or 1) end
+        end
+    end
+end
+
+-- Crystal crown
+local crystalCrownModel = nil
+local function clearCrystalCrown()
+    if crystalCrownModel then pcall(function() crystalCrownModel:Destroy() end) end
+    crystalCrownModel = nil
+end
+local function buildCrystalCrown()
+    clearCrystalCrown()
+    if not Config.crystalCrown.enabled then return end
+    local char = LocalPlayer.Character
+    if not char then return end
+    local head = char:FindFirstChild("Head")
+    if not head then return end
+    local model = new("Model", { Name = "CrystalCrown" }, fxFolder)
+    crystalCrownModel = model
+    local col = Config.crystalCrown.color
+    local size = Config.crystalCrown.size or 1
+    -- base ring
+    local ring = new("Part", {
+        Name = "CrownRing",
+        Size = Vector3.new(0.15, 3.2, 3.2) * size,
+        Transparency = 0.15,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+        Material = Enum.Material.Neon,
+        Color = col,
+        Shape = Enum.PartType.Cylinder,
+    }, model)
+    ring.CFrame = head.CFrame * CFrame.new(0, head.Size.Y * 0.5 + 0.3, 0) * CFrame.Angles(0, 0, math.rad(90))
+    -- crystal spikes
+    for i = 1, 8 do
+        local a = (i-1) * math.pi / 4
+        local r = 1.5 * size
+        local spike = new("Part", {
+            Name = "CrystalSpike" .. i,
+            Size = Vector3.new(0.2, 0.8, 0.2) * size,
+            Transparency = 0.1,
+            Anchored = true,
+            CanCollide = false,
+            CanQuery = false,
+            CanTouch = false,
+            CastShadow = false,
+            Material = Enum.Material.Neon,
+            Color = col:Lerp(Color3.new(1,1,1), 0.3),
+            Shape = Enum.PartType.Block,
+        }, model)
+        spike.CFrame = head.CFrame * CFrame.new(math.cos(a)*r, head.Size.Y * 0.5 + 0.3 + (i%2)*0.3, math.sin(a)*r) * CFrame.Angles(math.rad(-20), -a, 0)
+        new("ParticleEmitter", {
+            Name = "CrystalSpark",
+            Color = ColorSequence.new(col, Color3.new(1,1,1)),
+            Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 0) }),
+            Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) }),
+            Lifetime = NumberRange.new(0.5, 1),
+            Speed = NumberRange.new(0.3, 1),
+            SpreadAngle = Vector2.new(180, 180),
+            Rate = 3,
+            LightEmission = 1,
+            Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        }, spike)
+    end
+    new("PointLight", { Brightness = 2, Range = 12, Color = col }, ring)
+end
+
+local function updateCrystalCrown(dt)
+    if not Config.crystalCrown.enabled then
+        clearCrystalCrown()
+        return
+    end
+    if not crystalCrownModel then buildCrystalCrown() end
+    if crystalCrownModel then
+        local char = LocalPlayer.Character
+        local head = char and char:FindFirstChild("Head")
+        if head then
+            -- rotate ring
+            for _, p in ipairs(crystalCrownModel:GetChildren()) do
+                if p:IsA("BasePart") and p.Name == "CrownRing" then
+                    p.CFrame = head.CFrame * CFrame.new(0, head.Size.Y * 0.5 + 0.3, 0) * CFrame.Angles(0, tick() * math.rad(Config.crystalCrown.spin or 40), math.rad(90))
+                end
+            end
+        end
+    end
+end
+
+-- Void aura
+local voidAuraPart = nil
+local voidAuraEmitter = nil
+local function clearVoidAura()
+    if voidAuraEmitter then pcall(function() voidAuraEmitter:Destroy() end) end
+    if voidAuraPart then pcall(function() voidAuraPart:Destroy() end) end
+    voidAuraPart = nil
+    voidAuraEmitter = nil
+end
+local function buildVoidAura()
+    clearVoidAura()
+    if not Config.voidAura.enabled then return end
+    local char = LocalPlayer.Character
+    if not char then return end
+    local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+    if not torso then return end
+    local col = Config.voidAura.color
+    local size = Config.voidAura.size or 1
+    voidAuraPart = new("Part", {
+        Name = "VoidAuraPart",
+        Size = Vector3.new(0.5, 0.5, 0.5),
+        Transparency = 1,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+    }, fxFolder)
+    voidAuraEmitter = new("ParticleEmitter", {
+        Name = "VoidAura",
+        Texture = "rbxasset://textures/particles/smoke_main.dds",
+        Color = ColorSequence.new(col, col:Lerp(Color3.new(0,0,0), 0.5)),
+        Size = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1 * size),
+            NumberSequenceKeypoint.new(0.5, 2.5 * size),
+            NumberSequenceKeypoint.new(1, 0.5 * size),
+        }),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.3),
+            NumberSequenceKeypoint.new(0.5, 0.6),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+        Lifetime = NumberRange.new(1.5, 3),
+        Speed = NumberRange.new(0.5, 2),
+        SpreadAngle = Vector2.new(180, 180),
+        Acceleration = Vector3.new(0, -0.5, 0),
+        Rate = 25,
+        LightEmission = 0.6,
+        RotSpeed = NumberRange.new(-20, 20),
+    }, voidAuraPart)
+    new("PointLight", { Brightness = 2, Range = 16, Color = col }, voidAuraPart)
+end
+local function updateVoidAura(dt)
+    if not Config.voidAura.enabled then
+        clearVoidAura()
+        return
+    end
+    if not voidAuraPart then buildVoidAura() end
+    if not voidAuraPart then return end
+    local char = LocalPlayer.Character
+    local torso = char and (char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso"))
+    if not torso then return end
+    voidAuraPart.CFrame = torso.CFrame
+    if voidAuraEmitter then
+        voidAuraEmitter.Rate = 25 * (Config.voidAura.size or 1)
+        voidAuraEmitter.Color = ColorSequence.new(Config.voidAura.color, Config.voidAura.color:Lerp(Color3.new(0,0,0), 0.5))
+    end
+end
+
+--// UI
+local cos2Page = pages.cosmetic
+section(cos2Page, "ice wings")
+toggleRow(cos2Page, "Ice wings", Config.iceWings.enabled, function(v)
+    Config.iceWings.enabled = v
+    if v then buildIceWings() else clearIceWings() end
+end)
+colorPicker(cos2Page, "Ice wing color", Config.iceWings, "color", function() clearIceWings(); buildIceWings() end)
+colorPicker(cos2Page, "Ice wing color 2", Config.iceWings, "color2", function() clearIceWings(); buildIceWings() end)
+sliderRow(cos2Page, "Size", 0.5, 2, Config.iceWings.size, "x", function(v) Config.iceWings.size = v end)
+
+section(cos2Page, "fire wings")
+toggleRow(cos2Page, "Fire wings", Config.fireWings.enabled, function(v)
+    Config.fireWings.enabled = v
+    if v then buildFireWings() else clearFireWings() end
+end)
+colorPicker(cos2Page, "Fire wing color", Config.fireWings, "color", function() clearFireWings(); buildFireWings() end)
+colorPicker(cos2Page, "Fire wing color 2", Config.fireWings, "color2", function() clearFireWings(); buildFireWings() end)
+sliderRow(cos2Page, "Size", 0.5, 2, Config.fireWings.size, "x", function(v) Config.fireWings.size = v end)
+
+section(cos2Page, "lightning wings")
+toggleRow(cos2Page, "Lightning wings", Config.lightningWings.enabled, function(v)
+    Config.lightningWings.enabled = v
+    if v then buildLightningWings() else clearLightningWings() end
+end)
+colorPicker(cos2Page, "Lightning wing color", Config.lightningWings, "color", function() clearLightningWings(); buildLightningWings() end)
+colorPicker(cos2Page, "Lightning wing color 2", Config.lightningWings, "color2", function() clearLightningWings(); buildLightningWings() end)
+sliderRow(cos2Page, "Size", 0.5, 2, Config.lightningWings.size, "x", function(v) Config.lightningWings.size = v end)
+
+section(cos2Page, "crystal crown")
+toggleRow(cos2Page, "Crystal crown", Config.crystalCrown.enabled, function(v)
+    Config.crystalCrown.enabled = v
+    if v then buildCrystalCrown() else clearCrystalCrown() end
+end)
+colorPicker(cos2Page, "Crystal crown color", Config.crystalCrown, "color", function() clearCrystalCrown(); buildCrystalCrown() end)
+sliderRow(cos2Page, "Size", 0.5, 2, Config.crystalCrown.size, "x", function(v) Config.crystalCrown.size = v end)
+sliderRow(cos2Page, "Spin", 0, 180, Config.crystalCrown.spin, " deg/s", function(v) Config.crystalCrown.spin = v end)
+
+section(cos2Page, "void aura")
+toggleRow(cos2Page, "Void aura", Config.voidAura.enabled, function(v)
+    Config.voidAura.enabled = v
+    if v then buildVoidAura() else clearVoidAura() end
+end)
+colorPicker(cos2Page, "Void aura color", Config.voidAura, "color", function() clearVoidAura(); buildVoidAura() end)
+sliderRow(cos2Page, "Size", 0.5, 2, Config.voidAura.size, "x", function(v) Config.voidAura.size = v end)
+
+-- updateExpansion10
+local _origUpdateExpansion10 = updateExpansion
+updateExpansion = function(dt)
+    if _origUpdateExpansion10 then pcall(_origUpdateExpansion10, dt) end
+    updateIceWings(dt)
+    updateFireWings(dt)
+    updateLightningWings(dt)
+    updateCrystalCrown(dt)
+    updateVoidAura(dt)
+end
+
+function initExpansion10()
+    buildIceWings()
+    buildFireWings()
+    buildLightningWings()
+    buildCrystalCrown()
+    buildVoidAura()
+    print("Expansion 10 loaded: ice/fire/lightning wings, crystal crown, void aura")
 end
 end
 
