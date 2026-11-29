@@ -195,6 +195,13 @@ local Config = {
             height = 0.8,
             fireTrail = true,
         },
+        orb = {
+            enabled = false,
+            color = Color3.fromRGB(255, 0, 255),
+            x = 0, y = -2.6, z = 0,
+            scale = 1,
+            spin = 40,
+        },
         trident = {
             enabled = false,
             color = Color3.fromRGB(60, 180, 255),
@@ -525,7 +532,7 @@ local function applySettingsData(data)
     if decoded.cosmetic then
         for _, key in ipairs({
             "hat", "halo", "wizard", "wings", "dragonwings", "crown", "dragon",
-            "firedragon", "trident", "thorhammer", "scythe",
+            "firedragon", "orb", "trident", "thorhammer", "scythe",
         }) do
             if decoded.cosmetic[key] ~= nil
                 and type(decoded.cosmetic[key]) ~= "table" then
@@ -629,7 +636,7 @@ local function applySettingsData(data)
 
     for _, key in ipairs({
         "hat", "halo", "wizard", "wings", "dragonwings", "crown", "dragon",
-        "firedragon", "trident", "thorhammer", "scythe",
+        "firedragon", "orb", "trident", "thorhammer", "scythe",
     }) do
         local c = Config.cosmetic[key]
         if type(c) == "table" then
@@ -2184,6 +2191,7 @@ local COSMETIC_DEFS = {
     { key = "crown", label = "Energy Crown", desc = "Five spikes", cat = "head" },
     { key = "dragon", label = "Neon Dragon", desc = "Animated flying pet", cat = "pet" },
     { key = "firedragon", label = "Fire Dragon", desc = "Fire trail when moving", cat = "pet" },
+    { key = "orb", label = "Orb Vortex", desc = "Toroidal magenta vortex", cat = "aura" },
     { key = "trident", label = "Energy Trident", desc = "Three-prong spear", cat = "hand" },
     { key = "thorhammer", label = "Thor Hammer", desc = "Lightning mallet", cat = "hand" },
     { key = "scythe", label = "Energy Scythe", desc = "Curved blade", cat = "hand" },
@@ -2328,6 +2336,7 @@ local COS_CATS = {
     { key = "wing", label = "WING" },
     { key = "hand", label = "HAND" },
     { key = "pet", label = "PET" },
+    { key = "aura", label = "AURA" },
 }
 local cosCat = "head"
 local cosCatBtns = {}
@@ -7319,7 +7328,7 @@ end
 local function initCosmeticsAndMusic()
     local COS_KEYS = {
         "hat", "halo", "wizard", "wings", "dragonwings", "crown", "dragon",
-        "firedragon", "trident", "thorhammer", "scythe",
+        "firedragon", "trident", "thorhammer", "scythe", "orb",
     }
     local cosFolder = new("Folder", { Name = "BenchCosmetics" }, fxFolder)
     local worldModels = {}
@@ -7548,6 +7557,52 @@ local function initCosmeticsAndMusic()
         })
     end
 
+    local function buildOrb(parent, color)
+        local model = new("Model", { Name = "CosOrbVortex" }, parent)
+        local parts = {}
+        local function add(size, off, trans, shape, extra)
+            return addCosPart(model, parts, size, off, color, trans, shape, extra)
+        end
+        local magenta = color
+        local purple = color:Lerp(Color3.fromRGB(80, 0, 150), 0.5)
+        local white = Color3.fromRGB(255, 220, 255)
+        add(Vector3.new(0.35, 2.6, 2.6), CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, math.rad(90)), 0.05, Enum.PartType.Cylinder, { kind = "rune", angle = 0, radius = 1.3, y = 0, lerp = 0.05, fixed = white })
+        add(Vector3.new(0.18, 2.0, 2.0), CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, math.rad(90)), 0.18, Enum.PartType.Cylinder, { kind = "rune", angle = 0.7, radius = 1.0, y = 0, lerp = 0.12, fixed = magenta })
+        for i = 1, 6 do
+            local a = (i - 1) * math.pi / 3
+            local r = 2.2
+            add(Vector3.new(0.22, 0.22, 1.6), CFrame.new(math.cos(a) * r, 0.4, math.sin(a) * r) * CFrame.Angles(0, -a, math.rad(20)), 0.25, Enum.PartType.Block, { kind = "static", lerp = 0.25 + i * 0.04, fixed = magenta })
+        end
+        add(Vector3.new(0.12, 3.4, 3.4), CFrame.new(0, 0.4, 0) * CFrame.Angles(math.rad(15), 0, math.rad(90)), 0.42, Enum.PartType.Cylinder, { kind = "rune", angle = 1.2, radius = 1.7, y = 0.4, lerp = 0.35, fixed = purple })
+        add(Vector3.new(0.06, 5.2, 5.2), CFrame.new(0, 0.2, 0) * CFrame.Angles(0, 0, math.rad(90)), 0.72, Enum.PartType.Cylinder, { kind = "static", lerp = 0.6, fixed = purple })
+        add(Vector3.new(0.04, 6.0, 6.0), CFrame.new(0, 0.2, 0) * CFrame.Angles(math.rad(30), 0, math.rad(90)), 0.82, Enum.PartType.Cylinder, { kind = "static", lerp = 0.7, fixed = purple })
+        for i = 1, 4 do
+            local a = (i - 1) * math.pi / 2
+            local r = 1.6
+            add(Vector3.new(0.12, 2.4, 0.12), CFrame.new(math.cos(a) * r, 1.2, math.sin(a) * r), 0.32, Enum.PartType.Block, { kind = "static", lerp = 0.4, fixed = magenta })
+        end
+        add(Vector3.new(0.06, 4.6, 4.6), CFrame.new(0, -2.6, 0) * CFrame.Angles(0, 0, math.rad(90)), 0.55, Enum.PartType.Cylinder, { kind = "static", lerp = 0.65, fixed = magenta })
+        add(Vector3.new(0.04, 6.2, 6.2), CFrame.new(0, -2.6, 0) * CFrame.Angles(0, 0, math.rad(90)), 0.72, Enum.PartType.Cylinder, { kind = "static", lerp = 0.78, fixed = purple })
+        local core = parts[1] and parts[1].part
+        if core then
+            new("ParticleEmitter", {
+                Name = "OrbParticles",
+                Color = ColorSequence.new(Color3.fromRGB(255,255,255), magenta),
+                Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.18), NumberSequenceKeypoint.new(1, 0) }),
+                Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) }),
+                Lifetime = NumberRange.new(1.0, 2.0),
+                Speed = NumberRange.new(3, 8),
+                SpreadAngle = Vector2.new(180, 180),
+                Acceleration = Vector3.new(0, 2, 0),
+                Rate = 40,
+                LightEmission = 1,
+                Texture = "rbxasset://textures/particles/sparkles_main.dds",
+            }, core)
+            new("PointLight", { Brightness = 4, Range = 24, Color = magenta }, core)
+        end
+        enhanceModel(model, magenta)
+        return { model = model, parts = parts, noSpin = false }
+    end
     local function buildHat(parent, color)
         local model = new("Model", { Name = "CosHat" }, parent)
         local parts = {}
@@ -8606,6 +8661,7 @@ local function initCosmeticsAndMusic()
         crown = buildCrown,
         dragon = buildDragon,
         firedragon = buildFireDragon,
+        orb = buildOrb,
         trident = buildTrident,
         thorhammer = buildThorHammer,
         scythe = buildScythe,
@@ -9259,6 +9315,14 @@ local function initCosmeticsAndMusic()
                         base = torso.CFrame
                             * CFrame.new(0, 0.35, torso.Size.Z * 0.5 + 0.12)
                     end
+                elseif key == "orb" then
+                    if torso then
+                        base = torso.CFrame * CFrame.new(0, -2.6, 0)
+                    end
+                elseif key == "orb" then
+                    if torso then
+                        base = torso.CFrame * CFrame.new(0, -2.6, 0)
+                    end
                 elseif key == "dragon" or key == "firedragon" then
                     local root = torso or head
                     if root then
@@ -9536,6 +9600,7 @@ local function initCosmeticsAndMusic()
 
     cosmeticRefresh()
     if initExpansion then pcall(initExpansion) end
+    if initExpansion2 then pcall(initExpansion2) end
     if ui.refreshCosThumbs then
         pcall(ui.refreshCosThumbs)
     end
@@ -10947,6 +11012,337 @@ end
     applyWorldFog()
     buildWeather()
     print("Expansion loaded: AURA " .. #AURA_DEFS .. " defs, weather, fog, orb v2")
+end
+
+
+function initExpansion2()
+--// ============================================================
+--// EXPANSION 2: CONSTELLATION, BEAM WINGS, GROUND FOG, BLOOM
+--// ============================================================
+
+Config.constellation = Config.constellation or {
+    enabled = false,
+    color = Color3.fromRGB(255, 255, 255),
+    density = 1,
+    rotateSpeed = 8,
+    parallax = true,
+}
+Config.beamWings = Config.beamWings or {
+    enabled = false,
+    color = Color3.fromRGB(100, 150, 255),
+    width = 0.6,
+    length = 4,
+    flutter = true,
+}
+Config.groundFog = Config.groundFog or {
+    enabled = true,
+    color = Color3.fromRGB(180, 200, 255),
+    density = 0.4,
+    height = 1.2,
+}
+Config.bloom = Config.bloom or {
+    enabled = true,
+    intensity = 0.6,
+    size = 32,
+    threshold = 1.2,
+}
+
+local constellationFolder = nil
+local constellationNodes = {}
+local beamWingL = nil
+local beamWingR = nil
+local groundFogEmitter = nil
+
+local function clearConstellation()
+    if constellationFolder then pcall(function() constellationFolder:Destroy() end) end
+    constellationFolder = nil
+    constellationNodes = {}
+end
+
+local function buildConstellation()
+    clearConstellation()
+    if not Config.constellation.enabled then return end
+    constellationFolder = new("Folder", { Name = "BenchConstellation" }, fxFolder)
+    local col = Config.constellation.color
+    local density = math.clamp(Config.constellation.density or 1, 0.3, 3)
+    local n = math.floor(40 * density)
+    for i = 1, n do
+        local ang = math.random() * math.pi * 2
+        local elev = (math.random() - 0.5) * math.pi * 0.9
+        local r = 60 + math.random() * 40
+        local pos = Vector3.new(
+            math.cos(ang) * math.cos(elev) * r,
+            math.sin(elev) * r * 0.6,
+            math.sin(ang) * math.cos(elev) * r
+        )
+        local node = fxPart(constellationFolder, Vector3.new(0.4,0.4,0.4), CFrame.new(pos), col, 0.1, Enum.Material.Neon, Enum.PartType.Ball)
+        constellationNodes[#constellationNodes+1] = { part = node, pos = pos, phase = math.random() * math.pi * 2 }
+        -- connect to nearest previous node sometimes
+        if i > 1 and math.random() < 0.55 then
+            local prev = constellationNodes[math.random(#constellationNodes-1)]
+            local mid = (pos + prev.pos) * 0.5
+            local len = (pos - prev.pos).Magnitude
+            if len > 2 and len < 35 then
+                fxPart(constellationFolder, Vector3.new(0.06, 0.06, len), CFrame.lookAt(mid, pos), col, 0.45, Enum.Material.Neon, Enum.PartType.Block)
+            end
+        end
+    end
+    -- point light at center
+    local center = fxPart(constellationFolder, Vector3.new(0.5,0.5,0.5), CFrame.new(0,0,0), col, 1, Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+    new("PointLight", { Brightness = 0.6, Range = 20, Color = col }, center)
+end
+
+local function updateConstellation(dt)
+    if not Config.constellation.enabled then
+        clearConstellation()
+        return
+    end
+    if not constellationFolder then buildConstellation() end
+    if not constellationFolder then return end
+    local root = nil
+    local char = LocalPlayer.Character
+    if char then root = char:FindFirstChild("HumanoidRootPart") end
+    if not root then return end
+    local t = tick()
+    local speed = math.rad(Config.constellation.rotateSpeed or 8)
+    for _, n in ipairs(constellationNodes) do
+        if n.part and n.part.Parent then
+            local p = n.pos
+            if Config.constellation.parallax then
+                local ang = t * speed
+                local rx = p.X * math.cos(ang) - p.Z * math.sin(ang)
+                local rz = p.X * math.sin(ang) + p.Z * math.cos(ang)
+                n.part.CFrame = CFrame.new(root.Position + Vector3.new(rx, p.Y + math.sin(t*0.6 + n.phase)*0.8, rz))
+                n.part.Transparency = 0.1 + (math.sin(t*1.2 + n.phase) * 0.5 + 0.5) * 0.3
+            end
+        end
+    end
+end
+
+local function clearBeamWings()
+    if beamWingL then pcall(function() beamWingL:Destroy() end) end
+    if beamWingR then pcall(function() beamWingR:Destroy() end) end
+    beamWingL = nil
+    beamWingR = nil
+end
+
+local function buildBeamWings()
+    clearBeamWings()
+    if not Config.beamWings.enabled then return end
+    local char = LocalPlayer.Character
+    if not char then return end
+    local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+    if not torso then return end
+    local col = Config.beamWings.color
+    local w = Config.beamWings.width or 0.6
+    local len = Config.beamWings.length or 4
+    for side = -1, 1, 2 do
+        local a0 = new("Attachment", { Name = "BeamWingA0", Position = Vector3.new(side * 0.6, 0.4, 0.3) }, torso)
+        local a1 = new("Attachment", { Name = "BeamWingA1", Position = Vector3.new(side * (0.6 + len), 1.2, 0.3 - side * 0.5) }, torso)
+        local beam = new("Beam", {
+            Name = "BeamWing",
+            Attachment0 = a0,
+            Attachment1 = a1,
+            Color = ColorSequence.new(col, col:Lerp(Color3.new(1,1,1), 0.6)),
+            Width0 = w,
+            Width1 = w * 0.15,
+            LightEmission = 1,
+            LightInfluence = 0,
+            FaceCamera = true,
+            Texture = "rbxasset://textures/particles/sparkles_main.dds",
+            TextureMode = Enum.TextureMode.Stretch,
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.1),
+                NumberSequenceKeypoint.new(1, 0.7),
+            }),
+        }, torso)
+        if side == -1 then beamWingL = beam else beamWingR = beam end
+        -- sparkles along beam
+        local spark = new("ParticleEmitter", {
+            Name = "BeamWingSpark",
+            Color = ColorSequence.new(col, Color3.new(1,1,1)),
+            Size = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.15),
+                NumberSequenceKeypoint.new(1, 0),
+            }),
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.2),
+                NumberSequenceKeypoint.new(1, 1),
+            }),
+            Lifetime = NumberRange.new(0.4, 0.9),
+            Speed = NumberRange.new(0.5, 2),
+            SpreadAngle = Vector2.new(20, 20),
+            Rate = 12,
+            LightEmission = 1,
+            Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        }, torso)
+    end
+end
+
+local function updateBeamWings(dt)
+    if not Config.beamWings.enabled then
+        clearBeamWings()
+        return
+    end
+    if not beamWingL then buildBeamWings() end
+    if Config.beamWings.flutter then
+        local t = tick()
+        for _, b in ipairs({beamWingL, beamWingR}) do
+            if b and b.Parent then
+                b.Width0 = (Config.beamWings.width or 0.6) * (1 + math.sin(t*4)*0.15)
+            end
+        end
+    end
+end
+
+local function clearGroundFog()
+    if groundFogEmitter then pcall(function() groundFogEmitter:Destroy() end) end
+    groundFogEmitter = nil
+end
+
+local function buildGroundFog()
+    clearGroundFog()
+    if not Config.groundFog.enabled then return end
+    local part = new("Part", {
+        Name = "GroundFogPart",
+        Size = Vector3.new(120, 1, 120),
+        Transparency = 1,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+    }, fxFolder)
+    local col = Config.groundFog.color
+    local density = math.clamp(Config.groundFog.density or 0.4, 0, 1)
+    local em = new("ParticleEmitter", {
+        Name = "GroundFog",
+        Texture = "rbxasset://textures/particles/smoke_main.dds",
+        Color = ColorSequence.new(col, col:Lerp(Color3.new(1,1,1), 0.3)),
+        Size = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 4),
+            NumberSequenceKeypoint.new(0.5, 6),
+            NumberSequenceKeypoint.new(1, 8),
+        }),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.85),
+            NumberSequenceKeypoint.new(0.5, 0.7),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+        Lifetime = NumberRange.new(4, 8),
+        Speed = NumberRange.new(0.5, 2),
+        SpreadAngle = Vector2.new(180, 180),
+        Acceleration = Vector3.new(0, 0.2, 0),
+        Rate = 30 * density,
+        LightEmission = 0.3,
+        LightInfluence = 0.7,
+        RotSpeed = NumberRange.new(-15, 15),
+        EmissionDirection = Enum.NormalId.Top,
+    }, part)
+    groundFogEmitter = em
+    -- store part ref in emitter for update
+    em:SetAttribute("PartName", part.Name)
+    groundFogEmitter._part = part
+end
+
+local function updateGroundFog(dt)
+    if not Config.groundFog.enabled then
+        clearGroundFog()
+        return
+    end
+    if not groundFogEmitter then buildGroundFog() end
+    if not groundFogEmitter then return end
+    local part = groundFogEmitter._part
+    if not part or not part.Parent then return end
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local pos = root and root.Position or Vector3.new(0,0,0)
+    part.CFrame = CFrame.new(pos.X, (pos.Y - (root and 2 or 0)) + (Config.groundFog.height or 1.2)*0.5, pos.Z)
+    groundFogEmitter.Rate = 30 * math.clamp(Config.groundFog.density or 0.4, 0, 1)
+    groundFogEmitter.Color = ColorSequence.new(Config.groundFog.color, Config.groundFog.color:Lerp(Color3.new(1,1,1), 0.3))
+    groundFogEmitter.Size = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 4),
+        NumberSequenceKeypoint.new(0.5, 6),
+        NumberSequenceKeypoint.new(1, 8),
+    })
+end
+
+local function applyBloom()
+    local b = Lighting:FindFirstChild("BenchBloom")
+    if not b then
+        b = new("BloomEffect", { Name = "BenchBloom" }, Lighting)
+    end
+    if Config.bloom.enabled then
+        b.Enabled = true
+        b.Intensity = Config.bloom.intensity or 0.6
+        b.Size = Config.bloom.size or 32
+        b.Threshold = Config.bloom.threshold or 1.2
+    else
+        b.Enabled = false
+    end
+end
+
+--// UI for expansion 2
+local exp2Page = pages.render or pages.gui
+section(exp2Page, "constellation (star map)")
+toggleRow(exp2Page, "Constellation", Config.constellation.enabled, function(v)
+    Config.constellation.enabled = v
+    if v then buildConstellation() else clearConstellation() end
+end)
+colorPicker(exp2Page, "Constellation color", Config.constellation, "color", function()
+    clearConstellation(); buildConstellation()
+end)
+sliderRow(exp2Page, "Density", 0.3, 3, Config.constellation.density, "x", function(v) Config.constellation.density = v; clearConstellation(); buildConstellation() end)
+sliderRow(exp2Page, "Rotate speed", 0, 60, Config.constellation.rotateSpeed, " deg/s", function(v) Config.constellation.rotateSpeed = v end)
+toggleRow(exp2Page, "Parallax", Config.constellation.parallax, function(v) Config.constellation.parallax = v end)
+
+section(exp2Page, "beam wings")
+toggleRow(exp2Page, "Beam wings", Config.beamWings.enabled, function(v)
+    Config.beamWings.enabled = v
+    if v then buildBeamWings() else clearBeamWings() end
+end)
+colorPicker(exp2Page, "Beam wing color", Config.beamWings, "color", function()
+    clearBeamWings(); buildBeamWings()
+end)
+sliderRow(exp2Page, "Width", 0.2, 2, Config.beamWings.width, "", function(v) Config.beamWings.width = v end)
+sliderRow(exp2Page, "Length", 2, 8, Config.beamWings.length, " stud", function(v) Config.beamWings.length = v end)
+toggleRow(exp2Page, "Flutter", Config.beamWings.flutter, function(v) Config.beamWings.flutter = v end)
+
+section(exp2Page, "ground fog")
+toggleRow(exp2Page, "Ground fog", Config.groundFog.enabled, function(v)
+    Config.groundFog.enabled = v
+    if v then buildGroundFog() else clearGroundFog() end
+end)
+colorPicker(exp2Page, "Ground fog color", Config.groundFog, "color", function()
+    clearGroundFog(); buildGroundFog()
+end)
+sliderRow(exp2Page, "Density", 0, 1, Config.groundFog.density, "", function(v) Config.groundFog.density = v end)
+sliderRow(exp2Page, "Height", 0.5, 4, Config.groundFog.height, " stud", function(v) Config.groundFog.height = v end)
+
+section(exp2Page, "bloom")
+toggleRow(exp2Page, "Bloom", Config.bloom.enabled, function(v)
+    Config.bloom.enabled = v
+    applyBloom()
+end)
+sliderRow(exp2Page, "Intensity", 0, 2, Config.bloom.intensity, "", function(v) Config.bloom.intensity = v; applyBloom() end)
+sliderRow(exp2Page, "Size", 8, 64, Config.bloom.size, "", function(v) Config.bloom.size = v; applyBloom() end)
+sliderRow(exp2Page, "Threshold", 0.5, 3, Config.bloom.threshold, "", function(v) Config.bloom.threshold = v; applyBloom() end)
+
+--// updateExpansion2 (called from updateExpansion if exists, or standalone)
+local _origUpdateExpansion = updateExpansion
+updateExpansion = function(dt)
+    if _origUpdateExpansion then pcall(_origUpdateExpansion, dt) end
+    updateConstellation(dt)
+    updateBeamWings(dt)
+    updateGroundFog(dt)
+    applyBloom()
+end
+
+    buildConstellation()
+    buildBeamWings()
+    buildGroundFog()
+    applyBloom()
+    print("Expansion 2 loaded: constellation, beam wings, ground fog, bloom")
 end
 
 end
