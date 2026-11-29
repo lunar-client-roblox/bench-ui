@@ -1892,7 +1892,7 @@ end
 
 local function selectTab(key)
     activeTab = key
-    local viewKey = (key == "aura") and "render" or key
+    viewKey = key
     for name, btn in pairs(tabButtons) do
         local active = name == key
         btn.BackgroundColor3 = active and Theme.accent or Theme.bg2
@@ -11265,7 +11265,7 @@ local function ensureAura()
 end
 
 --// ---- UI ----
-local auraPage = pages.cosmetic
+local auraPage = pages.aura
 section(auraPage, "aura rng style")
 -- aura selector list
 local auraNames = {}
