@@ -202,6 +202,80 @@ local Config = {
             scale = 1,
             spin = 40,
         },
+        cape = {
+            enabled = false,
+            color = Color3.fromRGB(100, 150, 255),
+            color2 = Color3.fromRGB(200, 230, 255),
+            x = 0, y = 0, z = 0,
+            scale = 1,
+            spin = 0,
+        },
+        starCrown = {
+            enabled = false,
+            color = Color3.fromRGB(255, 220, 80),
+            x = 0, y = 0, z = 0,
+            scale = 1,
+            spin = 60,
+        },
+        energyOrb = {
+            enabled = false,
+            color = Color3.fromRGB(100, 150, 255),
+            x = 0, y = 0, z = 0,
+            scale = 1,
+            spin = 90,
+            count = 6,
+        },
+        constellationAura = {
+            enabled = false,
+            color = Color3.fromRGB(255, 255, 255),
+            x = 0, y = 0, z = 0,
+            scale = 1,
+            spin = 12,
+        },
+        neonHalo = {
+            enabled = false,
+            color = Color3.fromRGB(0, 255, 200),
+            x = 0, y = 0, z = 0,
+            scale = 1,
+            spin = 90,
+        },
+        cape = {
+            enabled = false,
+            color = Color3.fromRGB(100, 150, 255),
+            color2 = Color3.fromRGB(200, 230, 255),
+            x = 0, y = 0, z = 0,
+            scale = 1,
+            spin = 0,
+        },
+        starCrown = {
+            enabled = false,
+            color = Color3.fromRGB(255, 220, 80),
+            x = 0, y = 0, z = 0,
+            scale = 1,
+            spin = 60,
+        },
+        energyOrb = {
+            enabled = false,
+            color = Color3.fromRGB(100, 150, 255),
+            x = 0, y = 0, z = 0,
+            scale = 1,
+            spin = 90,
+            count = 6,
+        },
+        constellationAura = {
+            enabled = false,
+            color = Color3.fromRGB(255, 255, 255),
+            x = 0, y = 0, z = 0,
+            scale = 1,
+            spin = 12,
+        },
+        neonHalo = {
+            enabled = false,
+            color = Color3.fromRGB(0, 255, 200),
+            x = 0, y = 0, z = 0,
+            scale = 1,
+            spin = 90,
+        },
         trident = {
             enabled = false,
             color = Color3.fromRGB(60, 180, 255),
@@ -532,7 +606,8 @@ local function applySettingsData(data)
     if decoded.cosmetic then
         for _, key in ipairs({
             "hat", "halo", "wizard", "wings", "dragonwings", "crown", "dragon",
-            "firedragon", "orb", "trident", "thorhammer", "scythe",
+            "firedragon", "orb", "cape", "starCrown", "energyOrb",
+        "constellationAura", "neonHalo", "trident", "thorhammer", "scythe",
         }) do
             if decoded.cosmetic[key] ~= nil
                 and type(decoded.cosmetic[key]) ~= "table" then
@@ -636,7 +711,8 @@ local function applySettingsData(data)
 
     for _, key in ipairs({
         "hat", "halo", "wizard", "wings", "dragonwings", "crown", "dragon",
-        "firedragon", "orb", "trident", "thorhammer", "scythe",
+        "firedragon", "orb", "cape", "starCrown", "energyOrb",
+        "constellationAura", "neonHalo", "trident", "thorhammer", "scythe",
     }) do
         local c = Config.cosmetic[key]
         if type(c) == "table" then
@@ -653,6 +729,9 @@ local function applySettingsData(data)
             c.enabled = c.enabled == true
             if typeof(c.color) ~= "Color3" then
                 c.color = Color3.fromRGB(120, 180, 255)
+            end
+            if c.color2 ~= nil and typeof(c.color2) ~= "Color3" then
+                c.color2 = Color3.fromRGB(200, 230, 255)
             end
         end
     end
@@ -2192,6 +2271,16 @@ local COSMETIC_DEFS = {
     { key = "dragon", label = "Neon Dragon", desc = "Animated flying pet", cat = "pet" },
     { key = "firedragon", label = "Fire Dragon", desc = "Fire trail when moving", cat = "pet" },
     { key = "orb", label = "Orb Vortex", desc = "Toroidal magenta vortex", cat = "aura" },
+    { key = "cape", label = "Energy Cape", desc = "Flowing particle cape", cat = "wing" },
+    { key = "starCrown", label = "Star Crown", desc = "Crown with orbiting stars", cat = "head" },
+    { key = "energyOrb", label = "Energy Orbs", desc = "Floating orbs around body", cat = "aura" },
+    { key = "constellationAura", label = "Constellation Aura", desc = "Star map around body", cat = "aura" },
+    { key = "neonHalo", label = "Neon Halo", desc = "Glowing neon ring", cat = "head" },
+    { key = "cape", label = "Energy Cape", desc = "Flowing particle cape", cat = "wing" },
+    { key = "starCrown", label = "Star Crown", desc = "Crown with orbiting stars", cat = "head" },
+    { key = "energyOrb", label = "Energy Orbs", desc = "Floating orbs around body", cat = "aura" },
+    { key = "constellationAura", label = "Constellation Aura", desc = "Star map around body", cat = "aura" },
+    { key = "neonHalo", label = "Neon Halo", desc = "Glowing neon ring", cat = "head" },
     { key = "trident", label = "Energy Trident", desc = "Three-prong spear", cat = "hand" },
     { key = "thorhammer", label = "Thor Hammer", desc = "Lightning mallet", cat = "hand" },
     { key = "scythe", label = "Energy Scythe", desc = "Curved blade", cat = "hand" },
@@ -7328,7 +7417,8 @@ end
 local function initCosmeticsAndMusic()
     local COS_KEYS = {
         "hat", "halo", "wizard", "wings", "dragonwings", "crown", "dragon",
-        "firedragon", "trident", "thorhammer", "scythe", "orb",
+        "firedragon", "trident", "thorhammer", "scythe", "orb", "cape",
+        "starCrown", "energyOrb", "constellationAura", "neonHalo",
     }
     local cosFolder = new("Folder", { Name = "BenchCosmetics" }, fxFolder)
     local worldModels = {}
@@ -7603,6 +7693,220 @@ local function initCosmeticsAndMusic()
         enhanceModel(model, magenta)
         return { model = model, parts = parts, noSpin = false }
     end
+    local function buildCape(parent, color)
+        local model = new("Model", { Name = "CosCape" }, parent)
+        local parts = {}
+        local function add(size, off, trans, shape, extra)
+            return addCosPart(model, parts, size, off, color, trans, shape, extra)
+        end
+        local col2 = color:Lerp(Color3.new(1,1,1), 0.4)
+        -- cape body: layered plates
+        for i = 1, 7 do
+            local y = -0.2 - i * 0.35
+            local w = 1.6 - i * 0.08
+            add(Vector3.new(w, 0.12, 0.6 + i * 0.15), CFrame.new(0, y, 0.3 + i * 0.05) * CFrame.Angles(math.rad(15 + i*3), 0, 0), 0.15 + i*0.04, Enum.PartType.Block, { kind = "static", lerp = 0.1 + i*0.05, fixed = color })
+        end
+        -- shoulder clasps
+        for side = -1, 1, 2 do
+            add(Vector3.new(0.25, 0.25, 0.25), CFrame.new(side * 0.7, 0.1, 0.1), 0.05, Enum.PartType.Ball, { kind = "static", lerp = 0.05, fixed = col2 })
+        end
+        -- particle flow
+        local core = parts[1] and parts[1].part
+        if core then
+            new("ParticleEmitter", {
+                Name = "CapeFlow",
+                Color = ColorSequence.new(color, col2),
+                Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 0) }),
+                Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) }),
+                Lifetime = NumberRange.new(0.6, 1.2),
+                Speed = NumberRange.new(2, 5),
+                SpreadAngle = Vector2.new(20, 20),
+                Acceleration = Vector3.new(0, -1, 2),
+                Rate = 25,
+                LightEmission = 0.8,
+                EmissionDirection = Enum.NormalId.Back,
+            }, core)
+            new("PointLight", { Brightness = 1.5, Range = 10, Color = color }, core)
+        end
+        enhanceModel(model, color)
+        return { model = model, parts = parts, noSpin = false }
+    end
+
+    local function buildStarCrown(parent, color)
+        local model = new("Model", { Name = "CosStarCrown" }, parent)
+        local parts = {}
+        local function add(size, off, trans, shape, extra)
+            return addCosPart(model, parts, size, off, color, trans, shape, extra)
+        end
+        local white = Color3.fromRGB(255, 250, 220)
+        -- base ring
+        add(Vector3.new(0.12, 3.0, 3.0), CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, math.rad(90)), 0.15, Enum.PartType.Cylinder, { kind = "rune", angle = 0, radius = 1.5, y = 0, lerp = 0.1 })
+        -- 5 star spikes
+        for i = 1, 5 do
+            local a = (i - 1) * math.pi * 2 / 5
+            local r = 1.5
+            add(Vector3.new(0.15, 0.15, 0.8), CFrame.new(math.cos(a)*r, 0.6, math.sin(a)*r) * CFrame.Angles(math.rad(-20), -a, 0), 0.05, Enum.PartType.Block, { kind = "static", lerp = 0.2, fixed = color })
+            add(Vector3.new(0.3, 0.3, 0.3), CFrame.new(math.cos(a)*r, 1.0, math.sin(a)*r), 0.02, Enum.PartType.Ball, { kind = "static", lerp = 0.1, fixed = white })
+            -- small star particle
+            local p = parts[#parts].part
+            if p then
+                new("ParticleEmitter", {
+                    Name = "StarSpark",
+                    Color = ColorSequence.new(white, color),
+                    Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 0) }),
+                    Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) }),
+                    Lifetime = NumberRange.new(0.5, 1.2),
+                    Speed = NumberRange.new(0.3, 1),
+                    SpreadAngle = Vector2.new(180, 180),
+                    Rate = 4,
+                    LightEmission = 1,
+                    Texture = "rbxasset://textures/particles/sparkles_main.dds",
+                }, p)
+            end
+        end
+        -- floating stars around
+        for i = 1, 8 do
+            local a = (i - 1) * math.pi / 4
+            local r = 2.0
+            add(Vector3.new(0.12, 0.12, 0.12), CFrame.new(math.cos(a)*r, 0.3, math.sin(a)*r), 0.05, Enum.PartType.Ball, { kind = "rune", angle = a, radius = r, y = 0.3, lerp = 0.35, fixed = white })
+        end
+        enhanceModel(model, color)
+        return { model = model, parts = parts, noSpin = false }
+    end
+
+    local function buildEnergyOrb(parent, color)
+        local model = new("Model", { Name = "CosEnergyOrb" }, parent)
+        local parts = {}
+        local function add(size, off, trans, shape, extra)
+            return addCosPart(model, parts, size, off, color, trans, shape, extra)
+        end
+        local white = Color3.fromRGB(255, 255, 255)
+        local count = 6
+        -- central core
+        add(Vector3.new(0.8, 0.8, 0.8), CFrame.new(0, 0, 0), 0.05, Enum.PartType.Ball, { kind = "static", lerp = 0.05, fixed = white })
+        add(Vector3.new(1.2, 1.2, 1.2), CFrame.new(0, 0, 0), 0.25, Enum.PartType.Ball, { kind = "static", lerp = 0.15 })
+        -- orbiting orbs
+        for i = 1, count do
+            local a = (i - 1) * math.pi * 2 / count
+            local r = 2.0
+            add(Vector3.new(0.4, 0.4, 0.4), CFrame.new(math.cos(a)*r, 0.2, math.sin(a)*r), 0.05, Enum.PartType.Ball, { kind = "rune", angle = a, radius = r, y = 0.2, lerp = 0.2, fixed = color })
+            local p = parts[#parts].part
+            if p then
+                new("ParticleEmitter", {
+                    Name = "OrbTrail",
+                    Color = ColorSequence.new(color, white),
+                    Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 0) }),
+                    Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) }),
+                    Lifetime = NumberRange.new(0.4, 0.8),
+                    Speed = NumberRange.new(0.5, 1.5),
+                    SpreadAngle = Vector2.new(180, 180),
+                    Rate = 8,
+                    LightEmission = 1,
+                    Texture = "rbxasset://textures/particles/sparkles_main.dds",
+                }, p)
+            end
+        end
+        -- outer shell
+        add(Vector3.new(0.05, 3.6, 3.6), CFrame.new(0, 0, 0) * CFrame.Angles(0, 0, math.rad(90)), 0.7, Enum.PartType.Cylinder, { kind = "static", lerp = 0.6 })
+        local core = parts[1] and parts[1].part
+        if core then
+            new("PointLight", { Brightness = 2.5, Range = 16, Color = color }, core)
+        end
+        enhanceModel(model, color)
+        return { model = model, parts = parts, noSpin = false }
+    end
+
+    local function buildConstellationAura(parent, color)
+        local model = new("Model", { Name = "CosConstellationAura" }, parent)
+        local parts = {}
+        local function add(size, off, trans, shape, extra)
+            return addCosPart(model, parts, size, off, color, trans, shape, extra)
+        end
+        local white = Color3.fromRGB(255, 255, 255)
+        -- star nodes (12)
+        local nodes = {}
+        for i = 1, 12 do
+            local a = (i - 1) * math.pi / 6
+            local r = 1.8 + (i % 3) * 0.3
+            local y = (i % 4) * 0.25 - 0.4
+            add(Vector3.new(0.15, 0.15, 0.15), CFrame.new(math.cos(a)*r, y, math.sin(a)*r), 0.05, Enum.PartType.Ball, { kind = "rune", angle = a, radius = r, y = y, lerp = 0.1, fixed = white })
+            nodes[#nodes+1] = { a = a, r = r, y = y }
+        end
+        -- connect lines between adjacent nodes
+        for i = 1, #nodes do
+            local n1 = nodes[i]
+            local n2 = nodes[(i % #nodes) + 1]
+            local p1 = Vector3.new(math.cos(n1.a)*n1.r, n1.y, math.sin(n1.a)*n1.r)
+            local p2 = Vector3.new(math.cos(n2.a)*n2.r, n2.y, math.sin(n2.a)*n2.r)
+            local mid = (p1 + p2) * 0.5
+            local len = (p1 - p2).Magnitude
+            if len > 0.5 then
+                add(Vector3.new(0.04, 0.04, len), CFrame.lookAt(mid, p2), 0.35, Enum.PartType.Block, { kind = "static", lerp = 0.4, fixed = color })
+            end
+        end
+        -- center core
+        add(Vector3.new(0.5, 0.5, 0.5), CFrame.new(0, 0, 0), 0.05, Enum.PartType.Ball, { kind = "static", lerp = 0.05, fixed = white })
+        local core = parts[#parts].part
+        if core then
+            new("ParticleEmitter", {
+                Name = "ConstellationSpark",
+                Color = ColorSequence.new(white, color),
+                Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.12), NumberSequenceKeypoint.new(1, 0) }),
+                Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) }),
+                Lifetime = NumberRange.new(0.8, 1.6),
+                Speed = NumberRange.new(0.5, 2),
+                SpreadAngle = Vector2.new(180, 180),
+                Rate = 12,
+                LightEmission = 1,
+                Texture = "rbxasset://textures/particles/sparkles_main.dds",
+            }, core)
+            new("PointLight", { Brightness = 2, Range = 14, Color = color }, core)
+        end
+        enhanceModel(model, color)
+        return { model = model, parts = parts, noSpin = false }
+    end
+
+    local function buildNeonHalo(parent, color)
+        local model = new("Model", { Name = "CosNeonHalo" }, parent)
+        local parts = {}
+        local function add(size, off, trans, shape, extra)
+            return addCosPart(model, parts, size, off, color, trans, shape, extra)
+        end
+        local white = Color3.fromRGB(255, 255, 255)
+        -- main ring
+        add(Vector3.new(0.15, 4.0, 4.0), CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, math.rad(90)), 0.1, Enum.PartType.Cylinder, { kind = "rune", angle = 0, radius = 2.0, y = 0.6, lerp = 0.1 })
+        -- inner ring
+        add(Vector3.new(0.08, 3.2, 3.2), CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, math.rad(90)), 0.3, Enum.PartType.Cylinder, { kind = "rune", angle = 0.5, radius = 1.6, y = 0.6, lerp = 0.25 })
+        -- outer glow ring
+        add(Vector3.new(0.05, 4.8, 4.8), CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, math.rad(90)), 0.6, Enum.PartType.Cylinder, { kind = "static", lerp = 0.5 })
+        -- spikes around ring
+        for i = 1, 12 do
+            local a = (i - 1) * math.pi / 6
+            local r = 2.0
+            add(Vector3.new(0.1, 0.6, 0.1), CFrame.new(math.cos(a)*r, 0.6, math.sin(a)*r) * CFrame.Angles(0, -a, math.rad(-30)), 0.15, Enum.PartType.Block, { kind = "static", lerp = 0.3, fixed = color })
+        end
+        -- center gem
+        add(Vector3.new(0.35, 0.35, 0.35), CFrame.new(0, 0.6, -2.1), 0.02, Enum.PartType.Ball, { kind = "static", lerp = 0.05, fixed = white })
+        local core = parts[#parts].part
+        if core then
+            new("PointLight", { Brightness = 3, Range = 16, Color = color }, core)
+            new("ParticleEmitter", {
+                Name = "HaloSpark",
+                Color = ColorSequence.new(color, white),
+                Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.12), NumberSequenceKeypoint.new(1, 0) }),
+                Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) }),
+                Lifetime = NumberRange.new(0.6, 1.2),
+                Speed = NumberRange.new(0.5, 1.5),
+                SpreadAngle = Vector2.new(180, 180),
+                Rate = 10,
+                LightEmission = 1,
+                Texture = "rbxasset://textures/particles/sparkles_main.dds",
+            }, core)
+        end
+        enhanceModel(model, color)
+        return { model = model, parts = parts, noSpin = false }
+    end
+
     local function buildHat(parent, color)
         local model = new("Model", { Name = "CosHat" }, parent)
         local parts = {}
@@ -8662,6 +8966,16 @@ local function initCosmeticsAndMusic()
         dragon = buildDragon,
         firedragon = buildFireDragon,
         orb = buildOrb,
+        cape = buildCape,
+        starCrown = buildStarCrown,
+        energyOrb = buildEnergyOrb,
+        constellationAura = buildConstellationAura,
+        neonHalo = buildNeonHalo,
+        cape = buildCape,
+        starCrown = buildStarCrown,
+        energyOrb = buildEnergyOrb,
+        constellationAura = buildConstellationAura,
+        neonHalo = buildNeonHalo,
         trident = buildTrident,
         thorhammer = buildThorHammer,
         scythe = buildScythe,
@@ -9322,6 +9636,18 @@ local function initCosmeticsAndMusic()
                 elseif key == "orb" then
                     if torso then
                         base = torso.CFrame * CFrame.new(0, -2.6, 0)
+                    end
+                elseif key == "cape" then
+                    if torso then
+                        base = torso.CFrame * CFrame.new(0, 0.3, torso.Size.Z * 0.5 + 0.1)
+                    end
+                elseif key == "starCrown" or key == "neonHalo" then
+                    if head then
+                        base = head.CFrame * CFrame.new(0, head.Size.Y * 0.5 + 0.1, 0)
+                    end
+                elseif key == "energyOrb" or key == "constellationAura" then
+                    if torso then
+                        base = torso.CFrame
                     end
                 elseif key == "dragon" or key == "firedragon" then
                     local root = torso or head
