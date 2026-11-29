@@ -1855,6 +1855,7 @@ local tabDefs = {
     { key = "info",     label = "INFO" },
     { key = "combat",   label = "COMBAT" },
     { key = "render",   label = "RENDER" },
+    { key = "aura",     label = "AURA" },
     { key = "cosmetic", label = "COSMETIC" },
     { key = "music",    label = "MUSIC" },
     { key = "gui",      label = "GUI" },
@@ -1891,11 +1892,14 @@ end
 
 local function selectTab(key)
     activeTab = key
+    local viewKey = (key == "aura") and "render" or key
     for name, btn in pairs(tabButtons) do
         local active = name == key
         btn.BackgroundColor3 = active and Theme.accent or Theme.bg2
         btn.TextColor3 = active and Color3.new(1, 1, 1) or Theme.muted
-        pages[name].Visible = active
+        if pages[name] then
+            pages[name].Visible = (name == viewKey)
+        end
     end
 end
 
@@ -1920,6 +1924,7 @@ for i, def in ipairs(tabDefs) do
         selectTab(def.key)
     end))
 end
+
 
 --// INFO page
 addOrder(pages.info, new("TextLabel", {
@@ -9961,8 +9966,6 @@ local function initCosmeticsAndMusic()
     end
     ytUpdateHub()
 end
-initCosmeticsAndMusic()
-
 --// fov circle
 local fovCircle = new("Frame", {
     AnchorPoint = Vector2.new(0.5, 0.5),
@@ -14209,7 +14212,7 @@ local function updateVoidAura(dt)
 end
 
 --// UI
-local cos2Page = pages.cosmetic
+local cos2Page = pages.aura or pages.cosmetic
 section(cos2Page, "ice wings")
 toggleRow(cos2Page, "Ice wings", Config.iceWings.enabled, function(v)
     Config.iceWings.enabled = v
@@ -14541,7 +14544,7 @@ local function updateAngelAura(dt)
 end
 
 --// UI
-local angelPage = pages.cosmetic
+local angelPage = pages.aura or pages.cosmetic
 section(angelPage, "angel wings")
 toggleRow(angelPage, "Angel wings", Config.angelWings.enabled, function(v)
     Config.angelWings.enabled = v
@@ -14813,6 +14816,7 @@ function initExpansion12()
 end
 end
 
+initCosmeticsAndMusic()
 end
 
 
