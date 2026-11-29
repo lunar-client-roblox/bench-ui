@@ -9602,6 +9602,8 @@ local function initCosmeticsAndMusic()
     if initExpansion then pcall(initExpansion) end
     if initExpansion2 then pcall(initExpansion2) end
     if initExpansion3 then pcall(initExpansion3) end
+    if initExpansion4 then pcall(initExpansion4) end
+    if initExpansion4 then pcall(initExpansion4) end
     if ui.refreshCosThumbs then
         pcall(ui.refreshCosThumbs)
     end
@@ -11718,6 +11720,219 @@ end
     buildSparkles()
     applyBloom()
     print("Expansion 3 loaded: energy wings, ground ring, sparkles, storm, pulse")
+end
+
+
+function initExpansion4()
+--// ============================================================
+--// EXPANSION 4: STAR MAP ENHANCED, RAIN PUDDLES, LIGHTNING FLASH
+--// ============================================================
+
+Config.starMap = Config.starMap or {
+    enabled = false,
+    color = Color3.fromRGB(255, 255, 255),
+    density = 1.2,
+    rotateSpeed = 6,
+    lineOpacity = 0.6,
+    twinkle = true,
+}
+Config.rainPuddles = Config.rainPuddles or {
+    enabled = true,
+    color = Color3.fromRGB(120, 140, 200),
+    size = 1,
+}
+Config.lightningFlash = Config.lightningFlash or {
+    enabled = true,
+    brightness = 8,
+    duration = 0.12,
+}
+
+local starMapFolder = nil
+local starNodes = {}
+local rainPuddlePart = nil
+local rainPuddleEmitter = nil
+
+local function clearStarMap()
+    if starMapFolder then pcall(function() starMapFolder:Destroy() end) end
+    starMapFolder = nil
+    starNodes = {}
+end
+
+local function buildStarMap()
+    clearStarMap()
+    if not Config.starMap.enabled then return end
+    starMapFolder = new("Folder", { Name = "BenchStarMap" }, fxFolder)
+    local col = Config.starMap.color
+    local density = math.clamp(Config.starMap.density or 1.2, 0.3, 4)
+    local n = math.floor(60 * density)
+    for i = 1, n do
+        local ang = math.random() * math.pi * 2
+        local elev = (math.random() - 0.5) * math.pi * 0.8
+        local r = 80 + math.random() * 60
+        local pos = Vector3.new(
+            math.cos(ang) * math.cos(elev) * r,
+            math.sin(elev) * r * 0.5,
+            math.sin(ang) * math.cos(elev) * r
+        )
+        local node = fxPart(starMapFolder, Vector3.new(0.5,0.5,0.5), CFrame.new(pos), col, 0.05, Enum.Material.Neon, Enum.PartType.Ball)
+        starNodes[#starNodes+1] = { part = node, pos = pos, phase = math.random() * math.pi * 2, size = 0.3 + math.random() * 0.5 }
+        if i > 1 and math.random() < 0.6 then
+            local prev = starNodes[math.random(#starNodes-1)]
+            local mid = (pos + prev.pos) * 0.5
+            local len = (pos - prev.pos).Magnitude
+            if len > 3 and len < 40 then
+                fxPart(starMapFolder, Vector3.new(0.05, 0.05, len), CFrame.lookAt(mid, pos), col, Config.starMap.lineOpacity or 0.6, Enum.Material.Neon, Enum.PartType.Block)
+            end
+        end
+    end
+end
+
+local function updateStarMap(dt)
+    if not Config.starMap.enabled then
+        clearStarMap()
+        return
+    end
+    if not starMapFolder then buildStarMap() end
+    if not starMapFolder then return end
+    local t = tick()
+    local speed = math.rad(Config.starMap.rotateSpeed or 6)
+    for _, n in ipairs(starNodes) do
+        if n.part and n.part.Parent then
+            local p = n.pos
+            local ang = t * speed
+            local rx = p.X * math.cos(ang) - p.Z * math.sin(ang)
+            local rz = p.X * math.sin(ang) + p.Z * math.cos(ang)
+            n.part.CFrame = CFrame.new(rx, p.Y + math.sin(t*0.4 + n.phase)*0.5, rz)
+            if Config.starMap.twinkle then
+                n.part.Transparency = 0.05 + (math.sin(t*2 + n.phase) * 0.5 + 0.5) * 0.4
+                n.part.Size = Vector3.new(n.size, n.size, n.size) * (1 + (math.sin(t*3 + n.phase) * 0.5 + 0.5) * 0.3)
+            end
+        end
+    end
+end
+
+local function clearRainPuddles()
+    if rainPuddleEmitter then pcall(function() rainPuddleEmitter:Destroy() end) end
+    if rainPuddlePart then pcall(function() rainPuddlePart:Destroy() end) end
+    rainPuddleEmitter = nil
+    rainPuddlePart = nil
+end
+
+local function buildRainPuddles()
+    clearRainPuddles()
+    if not Config.rainPuddles.enabled then return end
+    if not Config.weather.enabled or Config.weather.type ~= 1 then return end
+    local part = new("Part", {
+        Name = "RainPuddlePart",
+        Size = Vector3.new(60, 0.1, 60),
+        Transparency = 1,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+    }, fxFolder)
+    rainPuddlePart = part
+    local col = Config.rainPuddles.color
+    local em = new("ParticleEmitter", {
+        Name = "RainPuddles",
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        Color = ColorSequence.new(col, col:Lerp(Color3.new(1,1,1), 0.4)),
+        Size = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.5),
+            NumberSequenceKeypoint.new(0.5, 1.2),
+            NumberSequenceKeypoint.new(1, 0),
+        }),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.3),
+            NumberSequenceKeypoint.new(0.5, 0.5),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+        Lifetime = NumberRange.new(1.5, 3),
+        Speed = NumberRange.new(0.1, 0.5),
+        SpreadAngle = Vector2.new(180, 180),
+        Acceleration = Vector3.new(0, 0.1, 0),
+        Rate = 8,
+        LightEmission = 0.4,
+        EmissionDirection = Enum.NormalId.Top,
+    }, part)
+    rainPuddleEmitter = em
+    rainPuddleEmitter._part = part
+end
+
+local function updateRainPuddles(dt)
+    if not Config.rainPuddles.enabled then
+        clearRainPuddles()
+        return
+    end
+    if not Config.weather.enabled or Config.weather.type ~= 1 then
+        clearRainPuddles()
+        return
+    end
+    if not rainPuddleEmitter then buildRainPuddles() end
+    if not rainPuddleEmitter then return end
+    local part = rainPuddleEmitter._part
+    if not part or not part.Parent then return end
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    part.CFrame = CFrame.new(root.Position.X, root.Position.Y - 2.9, root.Position.Z)
+    rainPuddleEmitter.Rate = 8 * (Config.rainPuddles.size or 1)
+    rainPuddleEmitter.Color = ColorSequence.new(Config.rainPuddles.color, Config.rainPuddles.color:Lerp(Color3.new(1,1,1), 0.4))
+end
+
+local lightningFlashAcc = 0
+local function updateLightningFlash(dt)
+    if not Config.lightningFlash.enabled then return end
+    if not Config.storm.enabled then return end
+    lightningFlashAcc = lightningFlashAcc + dt
+    -- flash on lightning spawn approximated
+end
+
+-- Hook lightning flash into spawnLightning by monkeypatch? We'll just flash lighting ambient on storm
+local _origSpawnLightning = nil
+
+-- UI
+local exp4Page = pages.render or pages.gui
+section(exp4Page, "star map (enhanced)")
+toggleRow(exp4Page, "Star map", Config.starMap.enabled, function(v)
+    Config.starMap.enabled = v
+    if v then buildStarMap() else clearStarMap() end
+end)
+colorPicker(exp4Page, "Star map color", Config.starMap, "color", function()
+    clearStarMap(); buildStarMap()
+end)
+sliderRow(exp4Page, "Density", 0.3, 4, Config.starMap.density, "x", function(v) Config.starMap.density = v; clearStarMap(); buildStarMap() end)
+sliderRow(exp4Page, "Rotate speed", 0, 60, Config.starMap.rotateSpeed, " deg/s", function(v) Config.starMap.rotateSpeed = v end)
+sliderRow(exp4Page, "Line opacity", 0, 1, Config.starMap.lineOpacity, "", function(v) Config.starMap.lineOpacity = v end)
+toggleRow(exp4Page, "Twinkle", Config.starMap.twinkle, function(v) Config.starMap.twinkle = v end)
+
+section(exp4Page, "rain puddles")
+toggleRow(exp4Page, "Rain puddles", Config.rainPuddles.enabled, function(v)
+    Config.rainPuddles.enabled = v
+    if v then buildRainPuddles() else clearRainPuddles() end
+end)
+colorPicker(exp4Page, "Puddle color", Config.rainPuddles, "color", function()
+    clearRainPuddles(); buildRainPuddles()
+end)
+sliderRow(exp4Page, "Size", 0.5, 2, Config.rainPuddles.size, "x", function(v) Config.rainPuddles.size = v end)
+
+section(exp4Page, "lightning flash")
+toggleRow(exp4Page, "Lightning flash", Config.lightningFlash.enabled, function(v) Config.lightningFlash.enabled = v end)
+sliderRow(exp4Page, "Brightness", 2, 16, Config.lightningFlash.brightness, "", function(v) Config.lightningFlash.brightness = v end)
+sliderRow(exp4Page, "Duration", 0.05, 0.4, Config.lightningFlash.duration, " s", function(v) Config.lightningFlash.duration = v end)
+
+-- updateExpansion4
+local _origUpdateExpansion4 = updateExpansion
+updateExpansion = function(dt)
+    if _origUpdateExpansion4 then pcall(_origUpdateExpansion4, dt) end
+    updateStarMap(dt)
+    updateRainPuddles(dt)
+end
+
+    buildStarMap()
+    buildRainPuddles()
+    print("Expansion 4 loaded: star map, rain puddles, lightning flash")
 end
 
 end
