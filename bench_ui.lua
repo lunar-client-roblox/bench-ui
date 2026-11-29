@@ -9604,7 +9604,8 @@ local function initCosmeticsAndMusic()
     if initExpansion3 then pcall(initExpansion3) end
     if initExpansion4 then pcall(initExpansion4) end
     if initExpansion5 then pcall(initExpansion5) end
-    if initExpansion5 then pcall(initExpansion5) end
+    if initExpansion6 then pcall(initExpansion6) end
+    if initExpansion6 then pcall(initExpansion6) end
     if ui.refreshCosThumbs then
         pcall(ui.refreshCosThumbs)
     end
@@ -12381,6 +12382,327 @@ end
         buildSunMoon()
     end
     print("Expansion 5 loaded: aurora sky, stars, clouds, sun/moon, shooting stars")
+end
+
+
+function initExpansion6()
+--// ============================================================
+--// EXPANSION 6: VOID (BLACK HOLE) + GALAXY SKY
+--// ============================================================
+
+Config.voidSky = Config.voidSky or {
+    enabled = false,
+    holeSize = 1,
+    diskColor = Color3.fromRGB(255, 140, 40),
+    diskSpeed = 1,
+    lensing = true,
+    particles = true,
+}
+Config.galaxySky = Config.galaxySky or {
+    enabled = false,
+    spiralArms = 3,
+    color1 = Color3.fromRGB(120, 180, 255),
+    color2 = Color3.fromRGB(255, 120, 200),
+    color3 = Color3.fromRGB(200, 255, 180),
+    rotateSpeed = 2,
+    density = 1,
+}
+
+local voidFolder = nil
+local blackHolePart = nil
+local accretionDisk = nil
+local voidParticles = nil
+local galaxyFolder = nil
+local galaxyEmitters = {}
+
+local function clearVoid()
+    if voidFolder then pcall(function() voidFolder:Destroy() end) end
+    voidFolder = nil
+    blackHolePart = nil
+    accretionDisk = nil
+    voidParticles = nil
+end
+
+local function buildVoid()
+    clearVoid()
+    if not Config.voidSky.enabled then return end
+    voidFolder = new("Folder", { Name = "BenchVoid" }, fxFolder)
+    local size = Config.voidSky.holeSize or 1
+    -- black hole core (dark sphere)
+    local core = new("Part", {
+        Name = "BlackHoleCore",
+        Size = Vector3.new(12, 12, 12) * size,
+        Transparency = 0.05,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+        Material = Enum.Material.SmoothPlastic,
+        Color = Color3.fromRGB(5, 5, 12),
+        Shape = Enum.PartType.Ball,
+    }, voidFolder)
+    blackHolePart = core
+    new("PointLight", { Brightness = 0, Range = 1, Color = Color3.new(0,0,0) }, core)
+    -- accretion disk (glowing torus)
+    local disk = new("Part", {
+        Name = "AccretionDisk",
+        Size = Vector3.new(0.6, 30, 30) * size,
+        Transparency = 0.15,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+        Material = Enum.Material.Neon,
+        Color = Config.voidSky.diskColor,
+        Shape = Enum.PartType.Cylinder,
+    }, voidFolder)
+    accretionDisk = disk
+    disk.CFrame = CFrame.new(0, 0, 0) * CFrame.Angles(math.rad(75), 0, 0)
+    new("ParticleEmitter", {
+        Name = "DiskGlow",
+        Texture = "rbxasset://textures/particles/smoke_main.dds",
+        Color = ColorSequence.new(Config.voidSky.diskColor, Config.voidSky.diskColor:Lerp(Color3.new(1,1,1), 0.6)),
+        Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 6) }),
+        Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 1) }),
+        Lifetime = NumberRange.new(1, 2),
+        Speed = NumberRange.new(0, 0),
+        SpreadAngle = Vector2.new(180, 180),
+        Rate = 20,
+        LightEmission = 1,
+    }, disk)
+    new("PointLight", { Brightness = 5, Range = 60, Color = Config.voidSky.diskColor }, disk)
+    -- gravitational lensing ring (distorted stars around hole)
+    if Config.voidSky.lensing then
+        for i = 1, 12 do
+            local ang = (i-1) * math.pi / 6
+            local r = 18 * size
+            local p = new("Part", {
+                Name = "LensingRing" .. i,
+                Size = Vector3.new(0.4, 0.4, 0.4) * size,
+                Transparency = 0.1,
+                Anchored = true,
+                CanCollide = false,
+                CanQuery = false,
+                CanTouch = false,
+                CastShadow = false,
+                Material = Enum.Material.Neon,
+                Color = Color3.fromRGB(255, 255, 255),
+                Shape = Enum.PartType.Ball,
+                CFrame = CFrame.new(math.cos(ang)*r, math.sin(ang*2)*2, math.sin(ang)*r),
+            }, voidFolder)
+        end
+    end
+    -- particles spiraling inward
+    if Config.voidSky.particles then
+        local em = new("ParticleEmitter", {
+            Name = "VoidSpiral",
+            Texture = "rbxasset://textures/particles/sparkles_main.dds",
+            Color = ColorSequence.new(Color3.fromRGB(200, 220, 255), Color3.fromRGB(120, 140, 255)),
+            Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0) }),
+            Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) }),
+            Lifetime = NumberRange.new(1.5, 3),
+            Speed = NumberRange.new(2, 6),
+            SpreadAngle = Vector2.new(360, 360),
+            Acceleration = Vector3.new(0, 0, 0),
+            Rate = 40,
+            LightEmission = 1,
+        }, core)
+        voidParticles = em
+    end
+end
+
+local function updateVoid(dt)
+    if not Config.voidSky.enabled then
+        clearVoid()
+        return
+    end
+    if not voidFolder then buildVoid() end
+    if not accretionDisk or not accretionDisk.Parent then return end
+    local t = tick() * (Config.voidSky.diskSpeed or 1)
+    accretionDisk.CFrame = CFrame.new(0, 0, 0) * CFrame.Angles(math.rad(75), t * 0.8, 0)
+    if voidParticles then
+        voidParticles.Rate = 40
+    end
+    -- position void in front of camera far away
+    local cam = workspace.CurrentCamera
+    if cam and voidFolder then
+        local pos = cam.CFrame.Position + cam.CFrame.LookVector * 120
+        voidFolder:PivotTo(CFrame.new(pos))
+    end
+end
+
+local function clearGalaxy()
+    if galaxyFolder then pcall(function() galaxyFolder:Destroy() end) end
+    galaxyFolder = nil
+    galaxyEmitters = {}
+end
+
+local function buildGalaxy()
+    clearGalaxy()
+    if not Config.galaxySky.enabled then return end
+    galaxyFolder = new("Folder", { Name = "BenchGalaxy" }, fxFolder)
+    local col1 = Config.galaxySky.color1
+    local col2 = Config.galaxySky.color2
+    local col3 = Config.galaxySky.color3
+    local arms = Config.galaxySky.spiralArms or 3
+    local density = math.clamp(Config.galaxySky.density or 1, 0.3, 3)
+    -- spiral arms as particle emitters
+    for a = 1, arms do
+        local part = new("Part", {
+            Name = "GalaxyArm" .. a,
+            Size = Vector3.new(4, 4, 4),
+            Transparency = 1,
+            Anchored = true,
+            CanCollide = false,
+            CanQuery = false,
+            CanTouch = false,
+            CastShadow = false,
+        }, galaxyFolder)
+        local col = ({col1, col2, col3})[((a-1) % 3) + 1]
+        local em = new("ParticleEmitter", {
+            Name = "GalaxyArmParticles",
+            Texture = "rbxasset://textures/particles/sparkles_main.dds",
+            Color = ColorSequence.new(col, col:Lerp(Color3.new(1,1,1), 0.5)),
+            Size = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.3),
+                NumberSequenceKeypoint.new(1, 0.1),
+            }),
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.2),
+                NumberSequenceKeypoint.new(1, 0.7),
+            }),
+            Lifetime = NumberRange.new(100, 100),
+            Speed = NumberRange.new(0, 0),
+            SpreadAngle = Vector2.new(180, 180),
+            Rate = 60 * density,
+            LightEmission = 1,
+        }, part)
+        em._part = part
+        em._arm = a
+        em._arms = arms
+        galaxyEmitters[#galaxyEmitters+1] = em
+    end
+    -- nebula clouds
+    for i = 1, 6 do
+        local part = new("Part", {
+            Name = "Nebula" .. i,
+            Size = Vector3.new(4, 4, 4),
+            Transparency = 1,
+            Anchored = true,
+            CanCollide = false,
+            CanQuery = false,
+            CanTouch = false,
+            CastShadow = false,
+        }, galaxyFolder)
+        local col = ({col1, col2, col3})[(i % 3) + 1]
+        local em = new("ParticleEmitter", {
+            Name = "NebulaCloud",
+            Texture = "rbxasset://textures/particles/smoke_main.dds",
+            Color = ColorSequence.new(col:Lerp(Color3.new(1,1,1), 0.3), col),
+            Size = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 8),
+                NumberSequenceKeypoint.new(0.5, 14),
+                NumberSequenceKeypoint.new(1, 10),
+            }),
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.7),
+                NumberSequenceKeypoint.new(0.5, 0.55),
+                NumberSequenceKeypoint.new(1, 0.85),
+            }),
+            Lifetime = NumberRange.new(100, 100),
+            Speed = NumberRange.new(0, 0),
+            SpreadAngle = Vector2.new(180, 180),
+            Rate = 3,
+            LightEmission = 0.4,
+            RotSpeed = NumberRange.new(-3, 3),
+        }, part)
+        em._part = part
+        em._offset = Vector3.new(math.random(-80,80), math.random(20,60), math.random(-80,80))
+        galaxyEmitters[#galaxyEmitters+1] = em
+    end
+end
+
+local function updateGalaxy(dt)
+    if not Config.galaxySky.enabled then
+        clearGalaxy()
+        return
+    end
+    if #galaxyEmitters == 0 then buildGalaxy() end
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    local pos = cam.CFrame.Position
+    local t = tick() * (Config.galaxySky.rotateSpeed or 2)
+    for _, em in ipairs(galaxyEmitters) do
+        if em and em._part and em._part.Parent then
+            local arm = em._arm
+            local arms = em._arms
+            if arm then
+                local ang = (arm / arms) * math.pi * 2 + t * 0.1
+                local r = 90
+                em._part.CFrame = CFrame.new(pos + Vector3.new(math.cos(ang)*r, 50, math.sin(ang)*r))
+                em.Rate = 60 * math.clamp(Config.galaxySky.density or 1, 0.3, 3)
+            elseif em._offset then
+                em._part.CFrame = CFrame.new(pos + em._offset)
+                em.Rate = 3
+            end
+        end
+    end
+end
+
+--// UI
+local sky2Page = pages.render or pages.gui
+section(sky2Page, "void sky (black hole)")
+toggleRow(sky2Page, "Void sky", Config.voidSky.enabled, function(v)
+    Config.voidSky.enabled = v
+    if v then
+        -- disable other skies
+        Config.auroraSky.enabled = false
+        Config.galaxySky.enabled = false
+        buildVoid()
+    else
+        clearVoid()
+    end
+end)
+colorPicker(sky2Page, "Disk color", Config.voidSky, "diskColor", function()
+    clearVoid(); buildVoid()
+end)
+sliderRow(sky2Page, "Hole size", 0.5, 3, Config.voidSky.holeSize, "x", function(v) Config.voidSky.holeSize = v; clearVoid(); buildVoid() end)
+sliderRow(sky2Page, "Disk speed", 0.2, 3, Config.voidSky.diskSpeed, "x", function(v) Config.voidSky.diskSpeed = v end)
+toggleRow(sky2Page, "Lensing", Config.voidSky.lensing, function(v) Config.voidSky.lensing = v; clearVoid(); buildVoid() end)
+toggleRow(sky2Page, "Void particles", Config.voidSky.particles, function(v) Config.voidSky.particles = v; clearVoid(); buildVoid() end)
+
+section(sky2Page, "galaxy sky")
+toggleRow(sky2Page, "Galaxy sky", Config.galaxySky.enabled, function(v)
+    Config.galaxySky.enabled = v
+    if v then
+        Config.auroraSky.enabled = false
+        Config.voidSky.enabled = false
+        buildGalaxy()
+    else
+        clearGalaxy()
+    end
+end)
+colorPicker(sky2Page, "Galaxy color 1", Config.galaxySky, "color1", function() clearGalaxy(); buildGalaxy() end)
+colorPicker(sky2Page, "Galaxy color 2", Config.galaxySky, "color2", function() clearGalaxy(); buildGalaxy() end)
+colorPicker(sky2Page, "Galaxy color 3", Config.galaxySky, "color3", function() clearGalaxy(); buildGalaxy() end)
+sliderRow(sky2Page, "Spiral arms", 2, 6, Config.galaxySky.spiralArms, "", function(v) Config.galaxySky.spiralArms = math.floor(v); clearGalaxy(); buildGalaxy() end)
+sliderRow(sky2Page, "Density", 0.3, 3, Config.galaxySky.density, "x", function(v) Config.galaxySky.density = v end)
+sliderRow(sky2Page, "Rotate speed", 0.5, 6, Config.galaxySky.rotateSpeed, "x", function(v) Config.galaxySky.rotateSpeed = v end)
+note(sky2Page, "Void: hố đen + accretion disk + gravitational lensing. Galaxy: thiên hà xoắn ốc + tinh vân.", 34)
+
+-- updateExpansion6
+local _origUpdateExpansion6 = updateExpansion
+updateExpansion = function(dt)
+    if _origUpdateExpansion6 then pcall(_origUpdateExpansion6, dt) end
+    updateVoid(dt)
+    updateGalaxy(dt)
+end
+
+    if Config.voidSky.enabled then buildVoid() end
+    if Config.galaxySky.enabled then buildGalaxy() end
+    print("Expansion 6 loaded: void sky, galaxy sky")
 end
 
 end
