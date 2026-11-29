@@ -9524,7 +9524,10 @@ local function initCosmeticsAndMusic()
             saveSettings()
         end
     end
-    updateCosmetics = updateCosmeticsImpl
+    updateCosmetics = function(dt)
+        updateCosmeticsImpl(dt)
+        if updateExpansion then pcall(updateExpansion, dt) end
+    end
 
     setupPreview()
     track(LocalPlayer.CharacterAdded:Connect(function()
@@ -9532,6 +9535,7 @@ local function initCosmeticsAndMusic()
     end))
 
     cosmeticRefresh()
+    if initExpansion then pcall(initExpansion) end
     if ui.refreshCosThumbs then
         pcall(ui.refreshCosThumbs)
     end
@@ -9756,6 +9760,1194 @@ note(pages.gui,
     "Features include: aim prediction, walk FX customization, dragon wings, " ..
     "music volume up to 200, mist/fog effects, and more. " ..
     "Keep playing and enjoy the features!", 58)
+
+
+function initExpansion()
+--// ============================================================
+--// EXPANSION: AURA CATALOG + WEATHER + WORLD FOG + ORB V2
+--// ============================================================
+
+Config.aura = Config.aura or {
+    enabled = false,
+    selected = 1,
+    size = 1,
+    spin = 60,
+    colorOverride = false,
+    color = Color3.fromRGB(120, 200, 255),
+    rainbow = false,
+    particles = true,
+    beams = true,
+    rings = true,
+    trail = true,
+    glow = true,
+    pulse = true,
+}
+Config.weather = Config.weather or {
+    enabled = false,
+    type = 1,
+    intensity = 1,
+    direction = 0,
+    color = Color3.fromRGB(180, 200, 255),
+    speed = 1,
+    wetGloss = 0.6,
+    size = 1,
+}
+Config.worldFog = Config.worldFog or {
+    enabled = true,
+    color = Color3.fromRGB(170, 190, 220),
+    density = 0.35,
+    height = 120,
+    start = 20,
+    minecraft = true,
+    haze = 0.5,
+}
+
+local AURA_DEFS = {}
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Phantom Crown Common",
+        rarity = "Common",
+        color = Color3.fromRGB(110, 102, 97),
+        color2 = Color3.fromRGB(75, 228, 66),
+        accent = Color3.fromRGB(213, 229, 179),
+        size = 0.94,
+        rings = 4,
+        beams = 0,
+        particles = 4,
+        spin = 47,
+        glow = 0.66,
+        trail = true,
+        pulse = 0.55,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Inferno Beam Common",
+        rarity = "Common",
+        color = Color3.fromRGB(154, 190, 111),
+        color2 = Color3.fromRGB(247, 41, 234),
+        accent = Color3.fromRGB(246, 80, 218),
+        size = 1.48,
+        rings = 3,
+        beams = 1,
+        particles = 10,
+        spin = 172,
+        glow = 0.52,
+        trail = false,
+        pulse = 1.22,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Quantum Singularity Common",
+        rarity = "Common",
+        color = Color3.fromRGB(51, 226, 157),
+        color2 = Color3.fromRGB(177, 71, 136),
+        accent = Color3.fromRGB(60, 181, 115),
+        size = 2.13,
+        rings = 5,
+        beams = 6,
+        particles = 15,
+        spin = 295,
+        glow = 0.63,
+        trail = false,
+        pulse = 1.82,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Aurora Flare Common",
+        rarity = "Common",
+        color = Color3.fromRGB(99, 65, 137),
+        color2 = Color3.fromRGB(111, 156, 202),
+        accent = Color3.fromRGB(253, 133, 81),
+        size = 1.39,
+        rings = 2,
+        beams = 5,
+        particles = 12,
+        spin = 359,
+        glow = 1.52,
+        trail = true,
+        pulse = 1.72,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Frost Beam Common",
+        rarity = "Common",
+        color = Color3.fromRGB(81, 158, 137),
+        color2 = Color3.fromRGB(109, 203, 216),
+        accent = Color3.fromRGB(182, 96, 215),
+        size = 1.32,
+        rings = 1,
+        beams = 1,
+        particles = 5,
+        spin = 161,
+        glow = 0.88,
+        trail = false,
+        pulse = 2.33,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Tera Glow Common",
+        rarity = "Common",
+        color = Color3.fromRGB(167, 141, 204),
+        color2 = Color3.fromRGB(157, 76, 107),
+        accent = Color3.fromRGB(75, 103, 230),
+        size = 1.7,
+        rings = 3,
+        beams = 5,
+        particles = 22,
+        spin = 219,
+        glow = 1.48,
+        trail = false,
+        pulse = 0.94,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Lunar Orb Common",
+        rarity = "Common",
+        color = Color3.fromRGB(233, 52, 68),
+        color2 = Color3.fromRGB(79, 200, 80),
+        accent = Color3.fromRGB(242, 214, 148),
+        size = 1.75,
+        rings = 4,
+        beams = 3,
+        particles = 23,
+        spin = 239,
+        glow = 1.03,
+        trail = true,
+        pulse = 2.22,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Neon Crown Common",
+        rarity = "Common",
+        color = Color3.fromRGB(177, 232, 108),
+        color2 = Color3.fromRGB(236, 204, 127),
+        accent = Color3.fromRGB(68, 115, 151),
+        size = 1.05,
+        rings = 1,
+        beams = 5,
+        particles = 12,
+        spin = 256,
+        glow = 1.31,
+        trail = true,
+        pulse = 0.71,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Phantom Flare Uncommon",
+        rarity = "Uncommon",
+        color = Color3.fromRGB(169, 195, 90),
+        color2 = Color3.fromRGB(79, 135, 235),
+        accent = Color3.fromRGB(81, 178, 239),
+        size = 2.28,
+        rings = 1,
+        beams = 4,
+        particles = 14,
+        spin = 250,
+        glow = 0.42,
+        trail = true,
+        pulse = 2.26,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Galaxy Flare Uncommon",
+        rarity = "Uncommon",
+        color = Color3.fromRGB(101, 185, 60),
+        color2 = Color3.fromRGB(61, 227, 164),
+        accent = Color3.fromRGB(248, 57, 234),
+        size = 1.65,
+        rings = 2,
+        beams = 1,
+        particles = 19,
+        spin = 281,
+        glow = 0.6,
+        trail = true,
+        pulse = 1.71,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Inferno Beam Uncommon",
+        rarity = "Uncommon",
+        color = Color3.fromRGB(216, 91, 222),
+        color2 = Color3.fromRGB(119, 142, 211),
+        accent = Color3.fromRGB(206, 135, 152),
+        size = 2.24,
+        rings = 4,
+        beams = 0,
+        particles = 11,
+        spin = 115,
+        glow = 0.48,
+        trail = false,
+        pulse = 1.61,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Tera Wave Uncommon",
+        rarity = "Uncommon",
+        color = Color3.fromRGB(221, 201, 55),
+        color2 = Color3.fromRGB(98, 57, 48),
+        accent = Color3.fromRGB(124, 58, 171),
+        size = 1.18,
+        rings = 4,
+        beams = 1,
+        particles = 21,
+        spin = 67,
+        glow = 1.27,
+        trail = true,
+        pulse = 1.65,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Toxic Ring Uncommon",
+        rarity = "Uncommon",
+        color = Color3.fromRGB(88, 64, 64),
+        color2 = Color3.fromRGB(208, 150, 130),
+        accent = Color3.fromRGB(148, 145, 159),
+        size = 2.18,
+        rings = 1,
+        beams = 5,
+        particles = 24,
+        spin = 330,
+        glow = 0.52,
+        trail = false,
+        pulse = 1.18,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Starlight Crown Uncommon",
+        rarity = "Uncommon",
+        color = Color3.fromRGB(88, 177, 154),
+        color2 = Color3.fromRGB(75, 148, 86),
+        accent = Color3.fromRGB(111, 158, 103),
+        size = 2.2,
+        rings = 1,
+        beams = 3,
+        particles = 21,
+        spin = 50,
+        glow = 0.46,
+        trail = true,
+        pulse = 2.17,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Void Wave Uncommon",
+        rarity = "Uncommon",
+        color = Color3.fromRGB(164, 163, 94),
+        color2 = Color3.fromRGB(142, 55, 82),
+        accent = Color3.fromRGB(137, 40, 139),
+        size = 1.22,
+        rings = 4,
+        beams = 2,
+        particles = 17,
+        spin = 356,
+        glow = 1.55,
+        trail = true,
+        pulse = 1.61,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Radiant Ring Uncommon",
+        rarity = "Uncommon",
+        color = Color3.fromRGB(115, 95, 54),
+        color2 = Color3.fromRGB(188, 228, 178),
+        accent = Color3.fromRGB(55, 231, 120),
+        size = 0.89,
+        rings = 5,
+        beams = 3,
+        particles = 20,
+        spin = 271,
+        glow = 0.59,
+        trail = true,
+        pulse = 0.66,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Frost Halo Rare",
+        rarity = "Rare",
+        color = Color3.fromRGB(212, 100, 143),
+        color2 = Color3.fromRGB(70, 185, 103),
+        accent = Color3.fromRGB(188, 192, 50),
+        size = 1.79,
+        rings = 4,
+        beams = 5,
+        particles = 22,
+        spin = 289,
+        glow = 1.03,
+        trail = true,
+        pulse = 0.91,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Radiant Glow Rare",
+        rarity = "Rare",
+        color = Color3.fromRGB(141, 73, 211),
+        color2 = Color3.fromRGB(205, 116, 157),
+        accent = Color3.fromRGB(120, 232, 58),
+        size = 0.81,
+        rings = 5,
+        beams = 4,
+        particles = 7,
+        spin = 37,
+        glow = 1.05,
+        trail = true,
+        pulse = 0.76,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Quantum Halo Rare",
+        rarity = "Rare",
+        color = Color3.fromRGB(134, 112, 80),
+        color2 = Color3.fromRGB(152, 253, 179),
+        accent = Color3.fromRGB(220, 117, 196),
+        size = 2.37,
+        rings = 5,
+        beams = 0,
+        particles = 21,
+        spin = 153,
+        glow = 1.52,
+        trail = false,
+        pulse = 2.26,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Crystal Crown Rare",
+        rarity = "Rare",
+        color = Color3.fromRGB(230, 181, 79),
+        color2 = Color3.fromRGB(109, 112, 194),
+        accent = Color3.fromRGB(93, 223, 127),
+        size = 1.13,
+        rings = 3,
+        beams = 4,
+        particles = 19,
+        spin = 128,
+        glow = 1.49,
+        trail = true,
+        pulse = 0.68,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Alpha Pulse Rare",
+        rarity = "Rare",
+        color = Color3.fromRGB(125, 237, 73),
+        color2 = Color3.fromRGB(203, 107, 81),
+        accent = Color3.fromRGB(229, 153, 181),
+        size = 1.93,
+        rings = 5,
+        beams = 0,
+        particles = 7,
+        spin = 38,
+        glow = 1.53,
+        trail = true,
+        pulse = 0.8,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Cosmic Shroud Rare",
+        rarity = "Rare",
+        color = Color3.fromRGB(77, 150, 72),
+        color2 = Color3.fromRGB(50, 118, 133),
+        accent = Color3.fromRGB(243, 50, 131),
+        size = 1.14,
+        rings = 2,
+        beams = 5,
+        particles = 7,
+        spin = 181,
+        glow = 1.34,
+        trail = true,
+        pulse = 1.31,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Echo Wings Epic",
+        rarity = "Epic",
+        color = Color3.fromRGB(100, 81, 244),
+        color2 = Color3.fromRGB(247, 85, 145),
+        accent = Color3.fromRGB(46, 85, 228),
+        size = 2.28,
+        rings = 4,
+        beams = 6,
+        particles = 11,
+        spin = 136,
+        glow = 0.59,
+        trail = true,
+        pulse = 1.27,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Cosmic Ring Epic",
+        rarity = "Epic",
+        color = Color3.fromRGB(249, 157, 129),
+        color2 = Color3.fromRGB(118, 250, 243),
+        accent = Color3.fromRGB(98, 97, 46),
+        size = 1.86,
+        rings = 4,
+        beams = 2,
+        particles = 12,
+        spin = 35,
+        glow = 1.56,
+        trail = false,
+        pulse = 1.78,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Omega Beam Epic",
+        rarity = "Epic",
+        color = Color3.fromRGB(47, 69, 106),
+        color2 = Color3.fromRGB(85, 188, 107),
+        accent = Color3.fromRGB(49, 67, 192),
+        size = 1.5,
+        rings = 3,
+        beams = 3,
+        particles = 23,
+        spin = 261,
+        glow = 0.54,
+        trail = true,
+        pulse = 0.88,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Cosmic Mantle Epic",
+        rarity = "Epic",
+        color = Color3.fromRGB(246, 177, 215),
+        color2 = Color3.fromRGB(224, 229, 228),
+        accent = Color3.fromRGB(211, 90, 133),
+        size = 1.49,
+        rings = 3,
+        beams = 4,
+        particles = 14,
+        spin = 339,
+        glow = 1.42,
+        trail = true,
+        pulse = 1.1,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Shadow Mantle Epic",
+        rarity = "Epic",
+        color = Color3.fromRGB(218, 115, 181),
+        color2 = Color3.fromRGB(72, 89, 147),
+        accent = Color3.fromRGB(210, 137, 213),
+        size = 2.0,
+        rings = 2,
+        beams = 4,
+        particles = 22,
+        spin = 154,
+        glow = 0.89,
+        trail = true,
+        pulse = 1.11,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Inferno Mantle Epic",
+        rarity = "Epic",
+        color = Color3.fromRGB(195, 207, 122),
+        color2 = Color3.fromRGB(159, 153, 153),
+        accent = Color3.fromRGB(212, 94, 170),
+        size = 1.56,
+        rings = 2,
+        beams = 5,
+        particles = 6,
+        spin = 145,
+        glow = 1.02,
+        trail = true,
+        pulse = 1.17,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Galaxy Wave Legendary",
+        rarity = "Legendary",
+        color = Color3.fromRGB(97, 246, 90),
+        color2 = Color3.fromRGB(77, 46, 51),
+        accent = Color3.fromRGB(102, 161, 196),
+        size = 2.16,
+        rings = 1,
+        beams = 3,
+        particles = 17,
+        spin = 322,
+        glow = 1.09,
+        trail = true,
+        pulse = 1.27,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Omega Wave Legendary",
+        rarity = "Legendary",
+        color = Color3.fromRGB(216, 41, 232),
+        color2 = Color3.fromRGB(237, 67, 239),
+        accent = Color3.fromRGB(148, 96, 85),
+        size = 2.09,
+        rings = 5,
+        beams = 3,
+        particles = 5,
+        spin = 285,
+        glow = 0.7,
+        trail = true,
+        pulse = 1.41,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Nebula Aura Legendary",
+        rarity = "Legendary",
+        color = Color3.fromRGB(183, 192, 121),
+        color2 = Color3.fromRGB(233, 153, 196),
+        accent = Color3.fromRGB(248, 224, 169),
+        size = 1.48,
+        rings = 5,
+        beams = 3,
+        particles = 9,
+        spin = 243,
+        glow = 0.94,
+        trail = true,
+        pulse = 2.18,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Crystal Orb Legendary",
+        rarity = "Legendary",
+        color = Color3.fromRGB(101, 110, 152),
+        color2 = Color3.fromRGB(59, 222, 113),
+        accent = Color3.fromRGB(100, 109, 125),
+        size = 1.31,
+        rings = 5,
+        beams = 0,
+        particles = 8,
+        spin = 77,
+        glow = 0.68,
+        trail = true,
+        pulse = 1.91,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Void Mantle Legendary",
+        rarity = "Legendary",
+        color = Color3.fromRGB(178, 159, 146),
+        color2 = Color3.fromRGB(55, 92, 253),
+        accent = Color3.fromRGB(147, 139, 237),
+        size = 1.73,
+        rings = 1,
+        beams = 6,
+        particles = 22,
+        spin = 194,
+        glow = 0.97,
+        trail = true,
+        pulse = 1.1,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Omega Mantle Legendary",
+        rarity = "Legendary",
+        color = Color3.fromRGB(228, 179, 244),
+        color2 = Color3.fromRGB(194, 96, 164),
+        accent = Color3.fromRGB(96, 109, 151),
+        size = 1.58,
+        rings = 4,
+        beams = 2,
+        particles = 16,
+        spin = 84,
+        glow = 1.41,
+        trail = true,
+        pulse = 2.46,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Giga Aura Mythic",
+        rarity = "Mythic",
+        color = Color3.fromRGB(191, 184, 209),
+        color2 = Color3.fromRGB(46, 61, 204),
+        accent = Color3.fromRGB(149, 74, 158),
+        size = 1.09,
+        rings = 3,
+        beams = 3,
+        particles = 14,
+        spin = 108,
+        glow = 0.95,
+        trail = false,
+        pulse = 2.26,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Crystal Mantle Mythic",
+        rarity = "Mythic",
+        color = Color3.fromRGB(60, 160, 44),
+        color2 = Color3.fromRGB(231, 178, 53),
+        accent = Color3.fromRGB(129, 97, 206),
+        size = 0.91,
+        rings = 1,
+        beams = 6,
+        particles = 4,
+        spin = 126,
+        glow = 0.64,
+        trail = false,
+        pulse = 0.8,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Lunar Ring Mythic",
+        rarity = "Mythic",
+        color = Color3.fromRGB(184, 95, 159),
+        color2 = Color3.fromRGB(219, 105, 236),
+        accent = Color3.fromRGB(134, 82, 195),
+        size = 1.77,
+        rings = 1,
+        beams = 6,
+        particles = 9,
+        spin = 159,
+        glow = 0.53,
+        trail = false,
+        pulse = 1.12,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Spectral Veil Mythic",
+        rarity = "Mythic",
+        color = Color3.fromRGB(223, 90, 59),
+        color2 = Color3.fromRGB(191, 216, 252),
+        accent = Color3.fromRGB(200, 102, 66),
+        size = 1.92,
+        rings = 3,
+        beams = 6,
+        particles = 23,
+        spin = 61,
+        glow = 1.36,
+        trail = true,
+        pulse = 0.58,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Giga Mantle Mythic",
+        rarity = "Mythic",
+        color = Color3.fromRGB(57, 169, 205),
+        color2 = Color3.fromRGB(127, 43, 147),
+        accent = Color3.fromRGB(250, 165, 67),
+        size = 1.49,
+        rings = 3,
+        beams = 5,
+        particles = 18,
+        spin = 78,
+        glow = 0.92,
+        trail = true,
+        pulse = 2.43,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Crystal Singularity Mythic",
+        rarity = "Mythic",
+        color = Color3.fromRGB(177, 238, 163),
+        color2 = Color3.fromRGB(159, 151, 251),
+        accent = Color3.fromRGB(227, 191, 108),
+        size = 1.32,
+        rings = 2,
+        beams = 6,
+        particles = 6,
+        spin = 142,
+        glow = 1.46,
+        trail = false,
+        pulse = 1.43,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Echo Veil Divine",
+        rarity = "Divine",
+        color = Color3.fromRGB(166, 123, 86),
+        color2 = Color3.fromRGB(164, 94, 130),
+        accent = Color3.fromRGB(244, 106, 127),
+        size = 1.25,
+        rings = 5,
+        beams = 5,
+        particles = 12,
+        spin = 284,
+        glow = 0.41,
+        trail = true,
+        pulse = 0.67,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Obsidian Mantle Divine",
+        rarity = "Divine",
+        color = Color3.fromRGB(234, 101, 216),
+        color2 = Color3.fromRGB(161, 205, 222),
+        accent = Color3.fromRGB(165, 154, 242),
+        size = 0.83,
+        rings = 3,
+        beams = 1,
+        particles = 16,
+        spin = 354,
+        glow = 0.69,
+        trail = true,
+        pulse = 1.24,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Giga Orb Divine",
+        rarity = "Divine",
+        color = Color3.fromRGB(230, 180, 124),
+        color2 = Color3.fromRGB(130, 219, 156),
+        accent = Color3.fromRGB(109, 118, 104),
+        size = 1.17,
+        rings = 2,
+        beams = 2,
+        particles = 7,
+        spin = 274,
+        glow = 1.54,
+        trail = true,
+        pulse = 0.88,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Obsidian Ring Divine",
+        rarity = "Divine",
+        color = Color3.fromRGB(190, 234, 174),
+        color2 = Color3.fromRGB(192, 112, 65),
+        accent = Color3.fromRGB(253, 89, 115),
+        size = 1.16,
+        rings = 2,
+        beams = 2,
+        particles = 4,
+        spin = 273,
+        glow = 0.55,
+        trail = false,
+        pulse = 0.61,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Shadow Wings Divine",
+        rarity = "Divine",
+        color = Color3.fromRGB(232, 165, 66),
+        color2 = Color3.fromRGB(43, 186, 112),
+        accent = Color3.fromRGB(160, 162, 152),
+        size = 1.35,
+        rings = 1,
+        beams = 2,
+        particles = 19,
+        spin = 58,
+        glow = 1.39,
+        trail = false,
+        pulse = 0.65,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Phantom Field Divine",
+        rarity = "Divine",
+        color = Color3.fromRGB(247, 184, 117),
+        color2 = Color3.fromRGB(61, 103, 70),
+        accent = Color3.fromRGB(182, 235, 146),
+        size = 1.77,
+        rings = 5,
+        beams = 1,
+        particles = 20,
+        spin = 194,
+        glow = 0.94,
+        trail = false,
+        pulse = 2.22,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Alpha Flare Prismatic",
+        rarity = "Prismatic",
+        color = Color3.fromRGB(55, 196, 229),
+        color2 = Color3.fromRGB(65, 235, 93),
+        accent = Color3.fromRGB(200, 94, 107),
+        size = 1.86,
+        rings = 2,
+        beams = 1,
+        particles = 9,
+        spin = 282,
+        glow = 0.49,
+        trail = false,
+        pulse = 1.4,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Echo Ring Prismatic",
+        rarity = "Prismatic",
+        color = Color3.fromRGB(99, 113, 220),
+        color2 = Color3.fromRGB(112, 219, 156),
+        accent = Color3.fromRGB(58, 215, 99),
+        size = 2.28,
+        rings = 5,
+        beams = 5,
+        particles = 10,
+        spin = 217,
+        glow = 0.54,
+        trail = false,
+        pulse = 0.8,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Crystal Wings Prismatic",
+        rarity = "Prismatic",
+        color = Color3.fromRGB(82, 242, 118),
+        color2 = Color3.fromRGB(192, 231, 251),
+        accent = Color3.fromRGB(185, 113, 152),
+        size = 1.0,
+        rings = 3,
+        beams = 5,
+        particles = 16,
+        spin = 139,
+        glow = 1.0,
+        trail = false,
+        pulse = 0.66,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Cosmic Mantle Prismatic",
+        rarity = "Prismatic",
+        color = Color3.fromRGB(194, 104, 46),
+        color2 = Color3.fromRGB(63, 98, 212),
+        accent = Color3.fromRGB(254, 187, 190),
+        size = 2.32,
+        rings = 3,
+        beams = 4,
+        particles = 5,
+        spin = 89,
+        glow = 0.96,
+        trail = true,
+        pulse = 2.33,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Frost Nova Prismatic",
+        rarity = "Prismatic",
+        color = Color3.fromRGB(248, 165, 63),
+        color2 = Color3.fromRGB(160, 129, 144),
+        accent = Color3.fromRGB(125, 122, 211),
+        size = 0.97,
+        rings = 2,
+        beams = 2,
+        particles = 17,
+        spin = 355,
+        glow = 0.99,
+        trail = true,
+        pulse = 1.3,
+    }
+AURA_DEFS[#AURA_DEFS+1] = {
+        name = "Aurora Beam Prismatic",
+        rarity = "Prismatic",
+        color = Color3.fromRGB(62, 120, 104),
+        color2 = Color3.fromRGB(122, 69, 237),
+        accent = Color3.fromRGB(143, 171, 251),
+        size = 2.38,
+        rings = 5,
+        beams = 3,
+        particles = 17,
+        spin = 27,
+        glow = 0.63,
+        trail = false,
+        pulse = 2.01,
+    }
+
+
+local WEATHER_KINDS = { "Rain", "Snow" }
+
+local weatherFolder = new("Folder", { Name = "BenchWeather" }, fxFolder)
+local weatherEmitter = nil
+local weatherPart = nil
+
+local function clearWeather()
+    if weatherEmitter then pcall(function() weatherEmitter:Destroy() end) end
+    if weatherPart then pcall(function() weatherPart:Destroy() end) end
+    weatherEmitter = nil
+    weatherPart = nil
+end
+
+local function buildWeather()
+    clearWeather()
+    if not Config.weather.enabled then return end
+    local part = new("Part", {
+        Name = "WeatherEmitterPart",
+        Size = Vector3.new(80, 1, 80),
+        Transparency = 1,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+    }, weatherFolder)
+    weatherPart = part
+    local col = Config.weather.color
+    local intensity = math.clamp(Config.weather.intensity or 1, 0.1, 5)
+    local size = math.clamp(Config.weather.size or 1, 0.4, 3)
+    local dir = math.rad(Config.weather.direction or 0)
+    local slant = Vector3.new(math.sin(dir), -1, math.cos(dir))
+    if Config.weather.type == 1 then
+        local em = new("ParticleEmitter", {
+            Name = "Rain",
+            Texture = "rbxasset://textures/particles/sparkles_main.dds",
+            Color = ColorSequence.new(col, col:Lerp(Color3.new(1,1,1), 0.3)),
+            Size = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.06 * size),
+                NumberSequenceKeypoint.new(1, 0.02 * size),
+            }),
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.15),
+                NumberSequenceKeypoint.new(1, 0.6),
+            }),
+            Lifetime = NumberRange.new(0.6, 1.1),
+            Speed = NumberRange.new(40 * (Config.weather.speed or 1), 70 * (Config.weather.speed or 1)),
+            SpreadAngle = Vector2.new(4, 4),
+            Acceleration = Vector3.new(slant.X * 8, -12, slant.Z * 8),
+            Rate = 200 * intensity,
+            LightEmission = 0.4,
+            LightInfluence = 0.6,
+            EmissionDirection = Enum.NormalId.Bottom,
+        }, part)
+        weatherEmitter = em
+    else
+        local em = new("ParticleEmitter", {
+            Name = "Snow",
+            Texture = "rbxasset://textures/particles/sparkles_main.dds",
+            Color = ColorSequence.new(Color3.new(1,1,1), col),
+            Size = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.18 * size),
+                NumberSequenceKeypoint.new(1, 0.08 * size),
+            }),
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.1),
+                NumberSequenceKeypoint.new(1, 0.5),
+            }),
+            Lifetime = NumberRange.new(2.5, 5),
+            Speed = NumberRange.new(2 * (Config.weather.speed or 1), 6 * (Config.weather.speed or 1)),
+            SpreadAngle = Vector2.new(180, 180),
+            Acceleration = Vector3.new(slant.X * 2, -1.5, slant.Z * 2),
+            Rate = 80 * intensity,
+            LightEmission = 0.7,
+            LightInfluence = 0.3,
+            RotSpeed = NumberRange.new(-60, 60),
+            EmissionDirection = Enum.NormalId.Bottom,
+        }, part)
+        weatherEmitter = em
+    end
+end
+
+local function updateWeather(dt)
+    if not Config.weather.enabled then
+        clearWeather()
+        return
+    end
+    if not weatherPart then buildWeather() end
+    if not weatherPart then return end
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    local pos = cam.CFrame.Position
+    weatherPart.CFrame = CFrame.new(pos.X, pos.Y + 25, pos.Z)
+    if weatherEmitter then
+        weatherEmitter.Rate = (Config.weather.type == 1 and 200 or 80)
+            * math.clamp(Config.weather.intensity or 1, 0.1, 5)
+        weatherEmitter.Color = ColorSequence.new(Config.weather.color, Config.weather.color:Lerp(Color3.new(1,1,1), 0.4))
+    end
+    local wet = (Config.weather.type == 1) and (Config.weather.wetGloss or 0.6) or 0
+    pcall(function()
+        Lighting.EnvironmentDiffuseScale = 1 - wet * 0.35
+        Lighting.EnvironmentSpecularScale = 0.5 + wet * 0.5
+    end)
+end
+
+local function applyWorldFog()
+    if not Config.worldFog.enabled then
+        pcall(function()
+            Lighting.FogEnd = 100000
+            Lighting.FogStart = 0
+        end)
+        return
+    end
+    local col = Config.worldFog.color
+    local density = math.clamp(Config.worldFog.density or 0.35, 0, 1)
+    local start = math.clamp(Config.worldFog.start or 20, 0, 500)
+    local endDist = start + (1 - density) * 400 + 40
+    endDist = math.clamp(endDist, start + 10, 2000)
+    pcall(function()
+        Lighting.FogColor = col
+        Lighting.FogStart = start
+        Lighting.FogEnd = endDist
+    end)
+    local atm = Lighting:FindFirstChild("BenchAtmosphere")
+    if not atm then
+        atm = new("Atmosphere", { Name = "BenchAtmosphere" }, Lighting)
+    end
+    pcall(function()
+        atm.Color = col
+        atm.Decay = col:Lerp(Color3.new(1,1,1), 0.5)
+        atm.Glare = 0
+        atm.Haze = (Config.worldFog.haze or 0.5) * 10
+        atm.Density = density * 0.6
+        atm.Offset = 0
+    end)
+end
+
+--// ---- Aura builder (uses fxPart) ----
+local function buildAura(parent, def, colorOverride)
+    local model = new("Model", { Name = "CosAura" }, parent)
+    local col = colorOverride or def.color
+    local col2 = def.color2
+    local accent = def.accent
+    local scale = def.size or 1
+    -- core
+    local core = fxPart(model, Vector3.new(0.9,0.9,0.9)*scale, CFrame.new(0,0,0), col, 0.05, Enum.Material.Neon, Enum.PartType.Ball)
+    fxPart(model, Vector3.new(0.55,0.55,0.55)*scale, CFrame.new(0,0,0), Color3.new(1,1,1), 0.0, Enum.Material.Neon, Enum.PartType.Ball)
+    -- rings
+    if def.rings and def.rings > 0 then
+        for i = 1, def.rings do
+            local r = (1.4 + i * 0.55) * scale
+            fxPart(model, Vector3.new(0.07, r*2, r*2)*scale, CFrame.new(0,0,0)*CFrame.Angles(0, i*0.7, math.rad(90)), col, 0.18 + i*0.05, Enum.Material.Neon, Enum.PartType.Cylinder)
+            fxPart(model, Vector3.new(0.05, (r+0.3)*2, (r+0.3)*2)*scale, CFrame.new(0,0,0)*CFrame.Angles(math.rad(58), i*1.2, math.rad(90)), col2, 0.45, Enum.Material.Neon, Enum.PartType.Cylinder)
+        end
+    end
+    -- beams
+    if def.beams and def.beams > 0 then
+        for i = 1, def.beams do
+            local ang = (i-1) * math.pi * 2 / def.beams
+            local dir = Vector3.new(math.cos(ang), 0.3, math.sin(ang))
+            local len = (2.6 + (i % 3) * 0.4) * scale
+            local mid = dir * (len * 0.5)
+            fxPart(model, Vector3.new(0.09,0.09,len)*scale, CFrame.lookAt(mid, mid + dir), col2, 0.12, Enum.Material.Neon, Enum.PartType.Block)
+            fxPart(model, Vector3.new(0.22,0.22,0.22)*scale, CFrame.new(dir * len), accent, 0.05, Enum.Material.Neon, Enum.PartType.Ball)
+        end
+    end
+    -- spikes
+    for i = 1, 8 do
+        local ang = (i-1) * math.pi / 4
+        local up = (i % 2 == 0) and 0.5 or -0.35
+        local dir = Vector3.new(math.cos(ang), up, math.sin(ang)).Unit
+        local len = (1.1 + (i % 3) * 0.25) * scale
+        local mid = dir * (len * 0.5)
+        fxPart(model, Vector3.new(0.1,0.1,len)*scale, CFrame.lookAt(mid, mid + dir), col2, 0.18, Enum.Material.Neon, Enum.PartType.Block)
+    end
+    -- outer shell
+    fxPart(model, Vector3.new(0.06, 3.6, 3.6)*scale, CFrame.new(0,0,0)*CFrame.Angles(0,0,math.rad(90)), col, 0.55, Enum.Material.Neon, Enum.PartType.Cylinder)
+    -- particle emitter
+    if Config.aura.particles ~= false then
+        new("ParticleEmitter", {
+            Name = "AuraParticles",
+            Color = ColorSequence.new(col, col2),
+            Size = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.25 * scale),
+                NumberSequenceKeypoint.new(1, 0),
+            }),
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.15),
+                NumberSequenceKeypoint.new(1, 1),
+            }),
+            Lifetime = NumberRange.new(0.8, 1.8),
+            Speed = NumberRange.new(1, 4),
+            SpreadAngle = Vector2.new(180, 180),
+            Rate = 18,
+            LightEmission = 1,
+            Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        }, core)
+    end
+    new("PointLight", {
+        Brightness = (def.glow or 1) * 2.5,
+        Range = 18 * scale,
+        Color = col,
+    }, core)
+    new("Highlight", {
+        Name = "AuraGlow",
+        FillColor = col,
+        OutlineColor = col2,
+        FillTransparency = 0.55,
+        OutlineTransparency = 0.2,
+    }, model)
+    model.PrimaryPart = core
+    return model
+end
+
+--// ---- Orb V2 builder (standalone) ----
+local function buildOrbV2(parent, color)
+    local model = new("Model", { Name = "CosOrbV2" }, parent)
+    local core = fxPart(model, Vector3.new(1.6,1.6,1.6), CFrame.new(0,0,0), color, 0.05, Enum.Material.Neon, Enum.PartType.Ball)
+    fxPart(model, Vector3.new(1.0,1.0,1.0), CFrame.new(0,0,0), Color3.new(1,1,1), 0.0, Enum.Material.Neon, Enum.PartType.Ball)
+    for i = 1, 4 do
+        fxPart(model, Vector3.new(0.06, (2.4+i*0.6), (2.4+i*0.6)), CFrame.new(0,0,0)*CFrame.Angles(0, i*0.9, math.rad(90)), color, 0.25 + i*0.06, Enum.Material.Neon, Enum.PartType.Cylinder)
+    end
+    for i = 1, 6 do
+        local ang = (i-1)*math.pi/3
+        local dir = Vector3.new(math.cos(ang), 0.25, math.sin(ang))
+        local len = 2.2
+        fxPart(model, Vector3.new(0.08,0.08,len), CFrame.lookAt(dir*len*0.5, dir*len*0.5+dir), color, 0.12, Enum.Material.Neon, Enum.PartType.Block)
+        fxPart(model, Vector3.new(0.2,0.2,0.2), CFrame.new(dir*len), color:Lerp(Color3.new(1,1,1),0.5), 0.05, Enum.Material.Neon, Enum.PartType.Ball)
+    end
+    new("ParticleEmitter", {
+        Name = "OrbParticles",
+        Color = ColorSequence.new(color, color:Lerp(Color3.new(1,1,1),0.5)),
+        Size = NumberSequence.new({ NumberSequenceKeypoint.new(0,0.3), NumberSequenceKeypoint.new(1,0) }),
+        Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0,0.15), NumberSequenceKeypoint.new(1,1) }),
+        Lifetime = NumberRange.new(0.9, 1.8),
+        Speed = NumberRange.new(1, 3),
+        SpreadAngle = Vector2.new(180,180),
+        Rate = 20,
+        LightEmission = 1,
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+    }, core)
+    new("PointLight", { Brightness = 3, Range = 22, Color = color }, core)
+    model.PrimaryPart = core
+    return model
+end
+
+--// ---- Aura runtime (standalone) ----
+local auraModel = nil
+local auraAngle = 0
+
+local function ensureAura()
+    if Config.aura.enabled then
+        if not auraModel or not auraModel.Parent then
+            local def = AURA_DEFS[Config.aura.selected or 1] or AURA_DEFS[1]
+            local col = Config.aura.color
+            if Config.aura.colorOverride then
+                def = {
+                    color = col, color2 = col:Lerp(Color3.new(1,1,1),0.4),
+                    accent = col:Lerp(Color3.new(1,1,1),0.7),
+                    size = Config.aura.size or 1,
+                    rings = 4, beams = 6, glow = 1.2,
+                    particles = Config.aura.particles,
+                }
+            end
+            auraModel = buildAura(fxFolder, def, Config.aura.colorOverride and col or nil)
+        end
+    else
+        if auraModel then pcall(function() auraModel:Destroy() end) end
+        auraModel = nil
+    end
+end
+
+--// ---- UI ----
+local auraPage = pages.cosmetic
+section(auraPage, "aura rng style")
+-- aura selector list
+local auraNames = {}
+for _, a in ipairs(AURA_DEFS) do auraNames[#auraNames+1] = a.name end
+cycleRow(auraPage, "Aura", auraNames, Config.aura.selected, function(i)
+    Config.aura.selected = i
+    if auraModel then pcall(function() auraModel:Destroy() end); auraModel = nil end
+end)
+toggleRow(auraPage, "Aura enable", Config.aura.enabled, function(v)
+    Config.aura.enabled = v
+    if not v and auraModel then pcall(function() auraModel:Destroy() end); auraModel = nil end
+end)
+colorPicker(auraPage, "Aura color", Config.aura, "color", function() end)
+toggleRow(auraPage, "Color override", Config.aura.colorOverride, function(v) Config.aura.colorOverride = v end)
+toggleRow(auraPage, "Rainbow aura", Config.aura.rainbow, function(v) Config.aura.rainbow = v end)
+sliderRow(auraPage, "Aura size", 0.5, 3, Config.aura.size, "x", function(v) Config.aura.size = v end)
+sliderRow(auraPage, "Aura spin", 0, 360, Config.aura.spin, " deg/s", function(v) Config.aura.spin = v end)
+toggleRow(auraPage, "Aura particles", Config.aura.particles, function(v) Config.aura.particles = v end)
+toggleRow(auraPage, "Aura beams", Config.aura.beams, function(v) Config.aura.beams = v end)
+toggleRow(auraPage, "Aura rings", Config.aura.rings, function(v) Config.aura.rings = v end)
+toggleRow(auraPage, "Aura glow", Config.aura.glow, function(v) Config.aura.glow = v end)
+note(auraPage, "Aura RNG style: nhieu lop ring/beam/spike/particle/glow. Chon aura trong list.", 34)
+
+-- weather page
+local weatherPage = pages.render or pages.gui
+section(weatherPage, "weather system")
+toggleRow(weatherPage, "Weather", Config.weather.enabled, function(v)
+    Config.weather.enabled = v
+    if v then buildWeather() else clearWeather() end
+end)
+cycleRow(weatherPage, "Weather type", WEATHER_KINDS, Config.weather.type, function(i)
+    Config.weather.type = i
+    buildWeather()
+end)
+sliderRow(weatherPage, "Intensity", 0.1, 5, Config.weather.intensity, "x", function(v) Config.weather.intensity = v end)
+sliderRow(weatherPage, "Direction", 0, 360, Config.weather.direction, " deg", function(v) Config.weather.direction = v end)
+sliderRow(weatherPage, "Speed", 0.2, 3, Config.weather.speed, "x", function(v) Config.weather.speed = v end)
+sliderRow(weatherPage, "Size", 0.4, 3, Config.weather.size, "x", function(v) Config.weather.size = v end)
+colorPicker(weatherPage, "Weather color", Config.weather, "color", function() buildWeather() end)
+sliderRow(weatherPage, "Wet gloss", 0, 1, Config.weather.wetGloss, "", function(v) Config.weather.wetGloss = v end)
+note(weatherPage, "Mua: hat nuoc co huong va do bong (wet gloss). Tuyet: hat tuyet mem.", 34)
+
+section(weatherPage, "world fog (minecraft style)")
+toggleRow(weatherPage, "World fog", Config.worldFog.enabled, function(v)
+    Config.worldFog.enabled = v
+    applyWorldFog()
+end)
+colorPicker(weatherPage, "Fog color", Config.worldFog, "color", function() applyWorldFog() end)
+sliderRow(weatherPage, "Density", 0, 1, Config.worldFog.density, "", function(v)
+    Config.worldFog.density = v
+    applyWorldFog()
+end)
+sliderRow(weatherPage, "Start", 0, 200, Config.worldFog.start, " stud", function(v)
+    Config.worldFog.start = v
+    applyWorldFog()
+end)
+sliderRow(weatherPage, "Haze", 0, 1, Config.worldFog.haze, "", function(v)
+    Config.worldFog.haze = v
+    applyWorldFog()
+end)
+note(weatherPage, "Suong mu Minecraft: doi mau, do day, do cao, haze.", 30)
+
+--// ---- updateExpansion ----
+updateExpansion = function(dt)
+    -- weather
+    updateWeather(dt)
+    -- fog
+    applyWorldFog()
+    -- aura
+    ensureAura()
+    if auraModel and auraModel.PrimaryPart then
+        local char = LocalPlayer.Character
+        local root = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso"))
+        if root then
+            auraAngle = auraAngle + dt * math.rad(Config.aura.spin or 60)
+            local col = Config.aura.color
+            if Config.aura.rainbow then
+                col = Color3.fromHSV((tick() * 0.25) % 1, 0.9, 1)
+            end
+            auraModel:PivotTo(root.CFrame * CFrame.new(0, 0, 0) * CFrame.Angles(0, auraAngle, 0))
+            -- color override not easily applied post-build; rebuild on toggle handled by ensureAura
+        end
+    end
+end
+
+    applyWorldFog()
+    buildWeather()
+    print("Expansion loaded: AURA " .. #AURA_DEFS .. " defs, weather, fog, orb v2")
+end
 
 end
 
