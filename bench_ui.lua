@@ -9601,6 +9601,7 @@ local function initCosmeticsAndMusic()
     cosmeticRefresh()
     if initExpansion then pcall(initExpansion) end
     if initExpansion2 then pcall(initExpansion2) end
+    if initExpansion3 then pcall(initExpansion3) end
     if ui.refreshCosThumbs then
         pcall(ui.refreshCosThumbs)
     end
@@ -11343,6 +11344,380 @@ end
     buildGroundFog()
     applyBloom()
     print("Expansion 2 loaded: constellation, beam wings, ground fog, bloom")
+end
+
+
+function initExpansion3()
+--// ============================================================
+--// EXPANSION 3: ENERGY WINGS, GROUND RING, SPARKLES, STORM, PULSE
+--// ============================================================
+
+Config.energyWings = Config.energyWings or {
+    enabled = false,
+    color = Color3.fromRGB(100, 150, 255),
+    color2 = Color3.fromRGB(200, 230, 255),
+    flowSpeed = 1,
+    flutter = true,
+    size = 1,
+}
+Config.groundRing = Config.groundRing or {
+    enabled = false,
+    color = Color3.fromRGB(100, 150, 255),
+    radius = 4,
+    pulse = true,
+}
+Config.sparkles = Config.sparkles or {
+    enabled = false,
+    color = Color3.fromRGB(255, 255, 255),
+    density = 1,
+    riseSpeed = 1,
+}
+Config.storm = Config.storm or {
+    enabled = false,
+    intensity = 1,
+    lightning = true,
+    wind = true,
+}
+Config.auraPulse = Config.auraPulse or {
+    enabled = true,
+    speed = 1,
+    amount = 0.15,
+}
+
+local energyWingEmitters = {}
+local groundRingPart = nil
+local groundRingEmitter = nil
+local sparkleEmitter = nil
+local stormFolder = nil
+local stormAcc = 0
+
+local function clearEnergyWings()
+    for _, e in ipairs(energyWingEmitters) do pcall(function() e:Destroy() end) end
+    energyWingEmitters = {}
+end
+
+local function buildEnergyWings()
+    clearEnergyWings()
+    if not Config.energyWings.enabled then return end
+    local char = LocalPlayer.Character
+    if not char then return end
+    local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+    if not torso then return end
+    local col = Config.energyWings.color
+    local col2 = Config.energyWings.color2
+    local size = Config.energyWings.size or 1
+    for side = -1, 1, 2 do
+        -- shoulder attachment point
+        local att = new("Attachment", { Name = "EnergyWingAtt", Position = Vector3.new(side * 0.8, 0.5, 0.2) }, torso)
+        local em = new("ParticleEmitter", {
+            Name = "EnergyWingFlow",
+            Texture = "rbxasset://textures/particles/sparkles_main.dds",
+            Color = ColorSequence.new(col, col2),
+            Size = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.15 * size),
+                NumberSequenceKeypoint.new(0.5, 0.35 * size),
+                NumberSequenceKeypoint.new(1, 0),
+            }),
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.1),
+                NumberSequenceKeypoint.new(0.6, 0.4),
+                NumberSequenceKeypoint.new(1, 1),
+            }),
+            Lifetime = NumberRange.new(0.6, 1.2),
+            Speed = NumberRange.new(4, 9),
+            SpreadAngle = Vector2.new(8, 8),
+            Acceleration = Vector3.new(side * -2, 1, -3),
+            Rate = 40,
+            LightEmission = 1,
+            LightInfluence = 0,
+            RotSpeed = NumberRange.new(-120, 120),
+            EmissionDirection = Enum.NormalId.Back,
+        }, att)
+        -- orient emission outward/backward
+        em.EmissionDirection = side == -1 and Enum.NormalId.Left or Enum.NormalId.Right
+        energyWingEmitters[#energyWingEmitters+1] = em
+    end
+    -- point light on torso
+    new("PointLight", {
+        Name = "EnergyWingLight",
+        Color = col,
+        Brightness = 2.5,
+        Range = 14,
+    }, torso)
+end
+
+local function updateEnergyWings(dt)
+    if not Config.energyWings.enabled then
+        clearEnergyWings()
+        return
+    end
+    if #energyWingEmitters == 0 then buildEnergyWings() end
+    for _, em in ipairs(energyWingEmitters) do
+        if em and em.Parent then
+            em.Rate = 40 * (Config.energyWings.size or 1)
+            em.Color = ColorSequence.new(Config.energyWings.color, Config.energyWings.color2)
+            em.Speed = NumberRange.new(4 * (Config.energyWings.flowSpeed or 1), 9 * (Config.energyWings.flowSpeed or 1))
+        end
+    end
+end
+
+local function clearGroundRing()
+    if groundRingEmitter then pcall(function() groundRingEmitter:Destroy() end) end
+    if groundRingPart then pcall(function() groundRingPart:Destroy() end) end
+    groundRingEmitter = nil
+    groundRingPart = nil
+end
+
+local function buildGroundRing()
+    clearGroundRing()
+    if not Config.groundRing.enabled then return end
+    local part = new("Part", {
+        Name = "GroundRingPart",
+        Size = Vector3.new(0.5, 0.2, 0.5),
+        Transparency = 1,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+    }, fxFolder)
+    groundRingPart = part
+    local col = Config.groundRing.color
+    local em = new("ParticleEmitter", {
+        Name = "GroundRing",
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        Color = ColorSequence.new(col, col:Lerp(Color3.new(1,1,1), 0.5)),
+        Size = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.3),
+            NumberSequenceKeypoint.new(0.5, 0.6),
+            NumberSequenceKeypoint.new(1, 0.1),
+        }),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.2),
+            NumberSequenceKeypoint.new(0.5, 0.5),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+        Lifetime = NumberRange.new(0.6, 1.2),
+        Speed = NumberRange.new(2, 6),
+        SpreadAngle = Vector2.new(360, 360),
+        Acceleration = Vector3.new(0, 0.5, 0),
+        Rate = 60,
+        LightEmission = 1,
+        EmissionDirection = Enum.NormalId.Top,
+    }, part)
+    groundRingEmitter = em
+    groundRingEmitter._part = part
+end
+
+local function updateGroundRing(dt)
+    if not Config.groundRing.enabled then
+        clearGroundRing()
+        return
+    end
+    if not groundRingEmitter then buildGroundRing() end
+    if not groundRingEmitter then return end
+    local part = groundRingEmitter._part
+    if not part or not part.Parent then return end
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    part.CFrame = CFrame.new(root.Position.X, root.Position.Y - 2.8, root.Position.Z)
+    local r = Config.groundRing.radius or 4
+    groundRingEmitter.SpreadAngle = Vector2.new(360, 360)
+    groundRingEmitter.Color = ColorSequence.new(Config.groundRing.color, Config.groundRing.color:Lerp(Color3.new(1,1,1), 0.5))
+    if Config.groundRing.pulse then
+        local t = tick()
+        local sc = 1 + math.sin(t*3)*0.15
+        groundRingEmitter.Size = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.3 * sc),
+            NumberSequenceKeypoint.new(0.5, 0.6 * sc),
+            NumberSequenceKeypoint.new(1, 0.1),
+        })
+    end
+end
+
+local function clearSparkles()
+    if sparkleEmitter then pcall(function() sparkleEmitter:Destroy() end) end
+    sparkleEmitter = nil
+end
+
+local function buildSparkles()
+    clearSparkles()
+    if not Config.sparkles.enabled then return end
+    local char = LocalPlayer.Character
+    if not char then return end
+    local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+    if not torso then return end
+    local col = Config.sparkles.color
+    local em = new("ParticleEmitter", {
+        Name = "AmbientSparkles",
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        Color = ColorSequence.new(col, col:Lerp(Color3.new(1,1,1), 0.4)),
+        Size = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.12),
+            NumberSequenceKeypoint.new(0.5, 0.2),
+            NumberSequenceKeypoint.new(1, 0),
+        }),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.2),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+        Lifetime = NumberRange.new(1.5, 3),
+        Speed = NumberRange.new(0.5, 2),
+        SpreadAngle = Vector2.new(180, 180),
+        Acceleration = Vector3.new(0, 1.5, 0),
+        Rate = 20 * (Config.sparkles.density or 1),
+        LightEmission = 1,
+        EmissionDirection = Enum.NormalId.Top,
+    }, torso)
+    sparkleEmitter = em
+    sparkleEmitter._torso = torso
+end
+
+local function updateSparkles(dt)
+    if not Config.sparkles.enabled then
+        clearSparkles()
+        return
+    end
+    if not sparkleEmitter then buildSparkles() end
+    if not sparkleEmitter then return end
+    local torso = sparkleEmitter._torso
+    if not torso or not torso.Parent then
+        clearSparkles()
+        buildSparkles()
+        return
+    end
+    sparkleEmitter.Rate = 20 * (Config.sparkles.density or 1)
+    sparkleEmitter.Color = ColorSequence.new(Config.sparkles.color, Config.sparkles.color:Lerp(Color3.new(1,1,1), 0.4))
+    sparkleEmitter.Acceleration = Vector3.new(0, (Config.sparkles.riseSpeed or 1) * 1.5, 0)
+end
+
+local function clearStorm()
+    if stormFolder then pcall(function() stormFolder:Destroy() end) end
+    stormFolder = nil
+    stormAcc = 0
+end
+
+local function spawnLightning(root)
+    if not root then return end
+    local bolt = new("Part", {
+        Name = "LightningBolt",
+        Size = Vector3.new(0.3, 0.3, 0.3),
+        Transparency = 0.2,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+        Material = Enum.Material.Neon,
+        Color = Color3.fromRGB(200, 220, 255),
+        CFrame = CFrame.new(root.Position + Vector3.new(math.random(-20,20), 0, math.random(-20,20))),
+    }, fxFolder)
+    new("PointLight", { Brightness = 6, Range = 30, Color = Color3.fromRGB(200,220,255) }, bolt)
+    -- fade out
+    task.delay(0.15, function()
+        if bolt and bolt.Parent then bolt:Destroy() end
+    end)
+end
+
+local function updateStorm(dt)
+    if not Config.storm.enabled then
+        clearStorm()
+        return
+    end
+    if not stormFolder then
+        stormFolder = new("Folder", { Name = "BenchStorm" }, fxFolder)
+    end
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    stormAcc = stormAcc + dt
+    local intensity = math.clamp(Config.storm.intensity or 1, 0.1, 5)
+    if Config.storm.lightning and stormAcc >= (1.5 / intensity) then
+        stormAcc = 0
+        if math.random() < 0.4 * intensity then
+            spawnLightning(root)
+        end
+    end
+    if Config.storm.wind then
+        -- nudge weather direction
+        Config.weather.direction = (Config.weather.direction or 0) + (math.random()-0.5) * 2
+    end
+end
+
+local function pulseAura(dt)
+    if not Config.auraPulse.enabled then return end
+    -- pulse the crosshair? no; pulse lighting ambient
+    local t = tick()
+    local amt = Config.auraPulse.amount or 0.15
+    local spd = Config.auraPulse.speed or 1
+    local pulse = 1 + math.sin(t * spd * 3) * amt
+    pcall(function()
+        Lighting.Ambient = Color3.fromRGB(80, 80, 90) * pulse
+    end)
+end
+
+--// UI
+local exp3Page = pages.render or pages.gui
+section(exp3Page, "energy wings (particle flow)")
+toggleRow(exp3Page, "Energy wings", Config.energyWings.enabled, function(v)
+    Config.energyWings.enabled = v
+    if v then buildEnergyWings() else clearEnergyWings() end
+end)
+colorPicker(exp3Page, "Energy wing color", Config.energyWings, "color", function() clearEnergyWings(); buildEnergyWings() end)
+colorPicker(exp3Page, "Energy wing color 2", Config.energyWings, "color2", function() clearEnergyWings(); buildEnergyWings() end)
+sliderRow(exp3Page, "Flow speed", 0.2, 3, Config.energyWings.flowSpeed, "x", function(v) Config.energyWings.flowSpeed = v end)
+sliderRow(exp3Page, "Size", 0.5, 2, Config.energyWings.size, "x", function(v) Config.energyWings.size = v end)
+toggleRow(exp3Page, "Flutter", Config.energyWings.flutter, function(v) Config.energyWings.flutter = v end)
+
+section(exp3Page, "ground ring")
+toggleRow(exp3Page, "Ground ring", Config.groundRing.enabled, function(v)
+    Config.groundRing.enabled = v
+    if v then buildGroundRing() else clearGroundRing() end
+end)
+colorPicker(exp3Page, "Ground ring color", Config.groundRing, "color", function() clearGroundRing(); buildGroundRing() end)
+sliderRow(exp3Page, "Radius", 2, 8, Config.groundRing.radius, " stud", function(v) Config.groundRing.radius = v end)
+toggleRow(exp3Page, "Pulse", Config.groundRing.pulse, function(v) Config.groundRing.pulse = v end)
+
+section(exp3Page, "ambient sparkles")
+toggleRow(exp3Page, "Sparkles", Config.sparkles.enabled, function(v)
+    Config.sparkles.enabled = v
+    if v then buildSparkles() else clearSparkles() end
+end)
+colorPicker(exp3Page, "Sparkle color", Config.sparkles, "color", function() clearSparkles(); buildSparkles() end)
+sliderRow(exp3Page, "Density", 0.2, 3, Config.sparkles.density, "x", function(v) Config.sparkles.density = v end)
+sliderRow(exp3Page, "Rise speed", 0.2, 3, Config.sparkles.riseSpeed, "x", function(v) Config.sparkles.riseSpeed = v end)
+
+section(exp3Page, "storm")
+toggleRow(exp3Page, "Storm", Config.storm.enabled, function(v)
+    Config.storm.enabled = v
+    if not v then clearStorm() end
+end)
+sliderRow(exp3Page, "Intensity", 0.1, 5, Config.storm.intensity, "x", function(v) Config.storm.intensity = v end)
+toggleRow(exp3Page, "Lightning", Config.storm.lightning, function(v) Config.storm.lightning = v end)
+toggleRow(exp3Page, "Wind", Config.storm.wind, function(v) Config.storm.wind = v end)
+
+section(exp3Page, "aura pulse")
+toggleRow(exp3Page, "Aura pulse", Config.auraPulse.enabled, function(v) Config.auraPulse.enabled = v end)
+sliderRow(exp3Page, "Speed", 0.2, 3, Config.auraPulse.speed, "x", function(v) Config.auraPulse.speed = v end)
+sliderRow(exp3Page, "Amount", 0, 0.5, Config.auraPulse.amount, "", function(v) Config.auraPulse.amount = v end)
+
+-- updateExpansion3
+local _origUpdateExpansion3 = updateExpansion
+updateExpansion = function(dt)
+    if _origUpdateExpansion3 then pcall(_origUpdateExpansion3, dt) end
+    updateEnergyWings(dt)
+    updateGroundRing(dt)
+    updateSparkles(dt)
+    updateStorm(dt)
+    pulseAura(dt)
+end
+
+    buildEnergyWings()
+    buildGroundRing()
+    buildSparkles()
+    applyBloom()
+    print("Expansion 3 loaded: energy wings, ground ring, sparkles, storm, pulse")
 end
 
 end
