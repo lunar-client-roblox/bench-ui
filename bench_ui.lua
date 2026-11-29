@@ -9936,6 +9936,7 @@ local function initCosmeticsAndMusic()
     if initExpansion9 then pcall(initExpansion9) end
     if initExpansion10 then pcall(initExpansion10) end
     if initExpansion11 then pcall(initExpansion11) end
+    if initExpansion12 then pcall(initExpansion12) end
     if initExpansion8 then pcall(initExpansion8) end
     if ui.refreshCosThumbs then
         pcall(ui.refreshCosThumbs)
@@ -14575,6 +14576,240 @@ function initExpansion11()
     buildAngelWings()
     buildAngelAura()
     print("Expansion 11 loaded: angel wings, angel aura")
+end
+end
+
+
+function initExpansion12()
+--// ============================================================
+--// EXPANSION 12: EXTRA WEATHER (BLIZZARD, SANDSTORM, CHERRY BLOSSOM, LEAVES)
+--// ============================================================
+
+Config.extraWeather = Config.extraWeather or {
+    enabled = false,
+    type = 1, -- 1 blizzard, 2 sandstorm, 3 cherry blossom, 4 leaves
+    intensity = 1,
+    color = Color3.fromRGB(220, 230, 255),
+}
+
+local extraWeatherFolder = nil
+local extraWeatherEmitters = {}
+
+local function clearExtraWeather()
+    if extraWeatherFolder then pcall(function() extraWeatherFolder:Destroy() end) end
+    extraWeatherFolder = nil
+    extraWeatherEmitters = {}
+end
+
+local function buildBlizzard()
+    clearExtraWeather()
+    if not Config.extraWeather.enabled or Config.extraWeather.type ~= 1 then return end
+    extraWeatherFolder = new("Folder", { Name = "BenchBlizzard" }, fxFolder)
+    local folder = extraWeatherFolder
+    local part = new("Part", {
+        Name = "BlizzardPart",
+        Size = Vector3.new(80, 1, 80),
+        Transparency = 1,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+    }, folder)
+    local em = new("ParticleEmitter", {
+        Name = "Blizzard",
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(200, 220, 255)),
+        Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 0.08) }),
+        Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 0.6) }),
+        Lifetime = NumberRange.new(1, 2.5),
+        Speed = NumberRange.new(20, 40),
+        SpreadAngle = Vector2.new(30, 30),
+        Acceleration = Vector3.new(-5, -2, 0),
+        Rate = 300 * (Config.extraWeather.intensity or 1),
+        LightEmission = 0.5,
+        RotSpeed = NumberRange.new(-120, 120),
+        EmissionDirection = Enum.NormalId.Bottom,
+    }, part)
+    extraWeatherEmitters[#extraWeatherEmitters+1] = part
+    part._emitter = em
+    pcall(function()
+        Lighting.FogColor = Color3.fromRGB(200, 210, 230)
+        Lighting.FogEnd = 60
+        Lighting.Ambient = Color3.fromRGB(180, 190, 210)
+    end)
+end
+
+local function buildSandstorm()
+    clearExtraWeather()
+    if not Config.extraWeather.enabled or Config.extraWeather.type ~= 2 then return end
+    extraWeatherFolder = new("Folder", { Name = "BenchSandstorm" }, fxFolder)
+    local folder = extraWeatherFolder
+    local part = new("Part", {
+        Name = "SandstormPart",
+        Size = Vector3.new(80, 1, 80),
+        Transparency = 1,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+    }, folder)
+    local em = new("ParticleEmitter", {
+        Name = "Sandstorm",
+        Texture = "rbxasset://textures/particles/smoke_main.dds",
+        Color = ColorSequence.new(Color3.fromRGB(220, 180, 120), Color3.fromRGB(180, 140, 90)),
+        Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 4) }),
+        Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0.8) }),
+        Lifetime = NumberRange.new(2, 4),
+        Speed = NumberRange.new(15, 30),
+        SpreadAngle = Vector2.new(40, 40),
+        Acceleration = Vector3.new(-8, -1, 0),
+        Rate = 150 * (Config.extraWeather.intensity or 1),
+        LightEmission = 0.1,
+        RotSpeed = NumberRange.new(-20, 20),
+        EmissionDirection = Enum.NormalId.Bottom,
+    }, part)
+    extraWeatherEmitters[#extraWeatherEmitters+1] = part
+    part._emitter = em
+    pcall(function()
+        Lighting.FogColor = Color3.fromRGB(200, 170, 120)
+        Lighting.FogEnd = 50
+        Lighting.Ambient = Color3.fromRGB(180, 150, 100)
+        Lighting.ExposureCompensation = 0.8
+    end)
+end
+
+local function buildCherryBlossom()
+    clearExtraWeather()
+    if not Config.extraWeather.enabled or Config.extraWeather.type ~= 3 then return end
+    extraWeatherFolder = new("Folder", { Name = "BenchCherry" }, fxFolder)
+    local folder = extraWeatherFolder
+    local part = new("Part", {
+        Name = "CherryPart",
+        Size = Vector3.new(80, 1, 80),
+        Transparency = 1,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+    }, folder)
+    local em = new("ParticleEmitter", {
+        Name = "CherryBlossom",
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        Color = ColorSequence.new(Color3.fromRGB(255, 180, 200), Color3.fromRGB(255, 120, 160)),
+        Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0.15) }),
+        Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 0.6) }),
+        Lifetime = NumberRange.new(3, 6),
+        Speed = NumberRange.new(1, 3),
+        SpreadAngle = Vector2.new(180, 180),
+        Acceleration = Vector3.new(1, -0.8, 0.5),
+        Rate = 40 * (Config.extraWeather.intensity or 1),
+        LightEmission = 0.4,
+        RotSpeed = NumberRange.new(-60, 60),
+        EmissionDirection = Enum.NormalId.Top,
+    }, part)
+    extraWeatherEmitters[#extraWeatherEmitters+1] = part
+    part._emitter = em
+    pcall(function()
+        Lighting.Ambient = Color3.fromRGB(200, 180, 190)
+        Lighting.OutdoorAmbient = Color3.fromRGB(230, 200, 210)
+        Lighting.FogColor = Color3.fromRGB(240, 220, 225)
+        Lighting.FogEnd = 200
+    end)
+end
+
+local function buildLeaves()
+    clearExtraWeather()
+    if not Config.extraWeather.enabled or Config.extraWeather.type ~= 4 then return end
+    extraWeatherFolder = new("Folder", { Name = "BenchLeaves" }, fxFolder)
+    local folder = extraWeatherFolder
+    local part = new("Part", {
+        Name = "LeavesPart",
+        Size = Vector3.new(80, 1, 80),
+        Transparency = 1,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+    }, folder)
+    local em = new("ParticleEmitter", {
+        Name = "Leaves",
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        Color = ColorSequence.new(Color3.fromRGB(180, 120, 40), Color3.fromRGB(120, 80, 20)),
+        Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0.2) }),
+        Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 0.7) }),
+        Lifetime = NumberRange.new(3, 6),
+        Speed = NumberRange.new(1, 4),
+        SpreadAngle = Vector2.new(180, 180),
+        Acceleration = Vector3.new(2, -1, 1),
+        Rate = 30 * (Config.extraWeather.intensity or 1),
+        LightEmission = 0.2,
+        RotSpeed = NumberRange.new(-90, 90),
+        EmissionDirection = Enum.NormalId.Top,
+    }, part)
+    extraWeatherEmitters[#extraWeatherEmitters+1] = part
+    part._emitter = em
+    pcall(function()
+        Lighting.Ambient = Color3.fromRGB(160, 130, 90)
+        Lighting.OutdoorAmbient = Color3.fromRGB(190, 160, 120)
+        Lighting.FogColor = Color3.fromRGB(200, 180, 140)
+        Lighting.FogEnd = 180
+    end)
+end
+
+local function buildExtraWeather()
+    clearExtraWeather()
+    if not Config.extraWeather.enabled then return end
+    local t = Config.extraWeather.type
+    if t == 1 then buildBlizzard()
+    elseif t == 2 then buildSandstorm()
+    elseif t == 3 then buildCherryBlossom()
+    elseif t == 4 then buildLeaves()
+    end
+end
+
+local function updateExtraWeather(dt)
+    if not Config.extraWeather.enabled then
+        clearExtraWeather()
+        return
+    end
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    for _, part in ipairs(extraWeatherEmitters) do
+        if part and part.Parent then
+            part.CFrame = CFrame.new(cam.CFrame.Position.X, cam.CFrame.Position.Y + 20, cam.CFrame.Position.Z)
+        end
+    end
+end
+
+--// UI
+local ewPage = pages.render or pages.gui
+section(ewPage, "extra weather")
+toggleRow(ewPage, "Extra weather", Config.extraWeather.enabled, function(v)
+    Config.extraWeather.enabled = v
+    if v then buildExtraWeather() else clearExtraWeather() end
+end)
+cycleRow(ewPage, "Extra weather type", { "Blizzard", "Sandstorm", "Cherry Blossom", "Leaves" }, Config.extraWeather.type, function(i)
+    Config.extraWeather.type = i
+    buildExtraWeather()
+end)
+sliderRow(ewPage, "Intensity", 0.2, 3, Config.extraWeather.intensity, "x", function(v) Config.extraWeather.intensity = v end)
+colorPicker(ewPage, "Weather color", Config.extraWeather, "color", function() buildExtraWeather() end)
+note(ewPage, "Blizzard: tuyet bao. Sandstorm: bao cat. Cherry blossom: hoa anh dao. Leaves: la roi.", 34)
+
+-- updateExpansion12
+local _origUpdateExpansion12 = updateExpansion
+updateExpansion = function(dt)
+    if _origUpdateExpansion12 then pcall(_origUpdateExpansion12, dt) end
+    updateExtraWeather(dt)
+end
+
+function initExpansion12()
+    if Config.extraWeather.enabled then buildExtraWeather() end
+    print("Expansion 12 loaded: blizzard, sandstorm, cherry blossom, leaves")
 end
 end
 
