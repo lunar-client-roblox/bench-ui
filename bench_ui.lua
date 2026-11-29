@@ -1921,77 +1921,63 @@ note(pages.combat,
 local visualRatioGroup = collapsible(pages.render, "visual ratio", true)
 toggleRow(visualRatioGroup, "4:3 aspect", false, function(v)
     if v then
-        if not _G.BenchAspectBars then
-            _G.BenchAspectBars = true
-            local barL = new("Frame", {
-                Size = UDim2.new(0.5, 0, 1, 0),
-                Position = UDim2.fromScale(0, 0),
-                BackgroundColor3 = Color3.new(0, 0, 0),
-                BorderSizePixel = 0,
-                ZIndex = 100,
-            }, espGui)
-            local barR = new("Frame", {
-                Size = UDim2.new(0.5, 0, 1, 0),
-                Position = UDim2.fromScale(0.5, 0),
-                BackgroundColor3 = Color3.new(0, 0, 0),
-                BorderSizePixel = 0,
-                ZIndex = 100,
-            }, espGui)
-            local function applyBars()
-                if not _G.BenchAspectBars then
+        if not _G.BenchAspectCrop then
+            _G.BenchAspectCrop = true
+            local savedFOV = nil
+            local cam = workspace.CurrentCamera
+            if cam then
+                savedFOV = cam.FieldOfView
+                _G.BenchAspectSavedFOV = savedFOV
+            end
+            local targetAspect = 4 / 3
+            local function applyCrop()
+                if not _G.BenchAspectCrop then
+                    return
+                end
+                local c = workspace.CurrentCamera
+                if not c then
                     return
                 end
                 local vp = viewport()
-                local targetAspect = 4 / 3
-                local currentAspect = vp.X / math.max(vp.Y, 1)
-                if currentAspect > targetAspect then
-                    local barWidth = (vp.X - vp.Y * targetAspect) / 2
-                    barL.Size = UDim2.fromOffset(barWidth, vp.Y)
-                    barL.Position = UDim2.fromOffset(0, 0)
-                    barR.Size = UDim2.fromOffset(barWidth, vp.Y)
-                    barR.Position = UDim2.fromOffset(vp.X - barWidth, 0)
-                elseif currentAspect < targetAspect then
-                    local barHeight = (vp.Y - vp.X / targetAspect) / 2
-                    barL.Size = UDim2.fromOffset(vp.X, barHeight)
-                    barL.Position = UDim2.fromOffset(0, 0)
-                    barR.Size = UDim2.fromOffset(vp.X, barHeight)
-                    barR.Position = UDim2.fromOffset(0, vp.Y - barHeight)
-                else
-                    barL.Size = UDim2.fromOffset(0, 0)
-                    barR.Size = UDim2.fromOffset(0, 0)
+                local curAspect = vp.X / math.max(vp.Y, 1)
+                -- crop by adjusting FOV so horizontal view matches 4:3 (no black bars)
+                if curAspect > targetAspect then
+                    -- wider screen: zoom in (reduce FOV) to crop sides
+                    local baseFOV = _G.BenchAspectSavedFOV or 70
+                    local scale = targetAspect / curAspect
+                    c.FieldOfView = baseFOV * scale
+                elseif curAspect < targetAspect then
+                    local baseFOV = _G.BenchAspectSavedFOV or 70
+                    local scale = curAspect / targetAspect
+                    c.FieldOfView = baseFOV / scale
                 end
             end
-            applyBars()
-            _G.BenchAspectL = barL
-            _G.BenchAspectR = barR
-            local cam = workspace.CurrentCamera
+            applyCrop()
             if cam then
                 if _G.BenchAspectConn then
                     _G.BenchAspectConn:Disconnect()
                 end
-                _G.BenchAspectConn = cam:GetPropertyChangedSignal("ViewportSize"):Connect(applyBars)
+                _G.BenchAspectConn = cam:GetPropertyChangedSignal("ViewportSize"):Connect(applyCrop)
                 track(_G.BenchAspectConn)
             end
+            _G.BenchAspectApply = applyCrop
         end
     else
-        if _G.BenchAspectL then
-            _G.BenchAspectL:Destroy()
-            _G.BenchAspectL = nil
-        end
-        if _G.BenchAspectR then
-            _G.BenchAspectR:Destroy()
-            _G.BenchAspectR = nil
-        end
         if _G.BenchAspectConn then
             _G.BenchAspectConn:Disconnect()
             _G.BenchAspectConn = nil
         end
-        _G.BenchAspectBars = false
+        _G.BenchAspectCrop = false
+        local cam = workspace.CurrentCamera
+        if cam and _G.BenchAspectSavedFOV then
+            cam.FieldOfView = _G.BenchAspectSavedFOV
+            _G.BenchAspectSavedFOV = nil
+        end
     end
 end)
 note(visualRatioGroup,
-    "Chuyển màn hình sang tỷ lệ 4:3 bằng thanh đen: màn ngang thêm hai bên, "
-    .. "màn dọc thêm trên/dưới. Dùng Panel scale bên tab GUI để thu nhỏ menu.", 44)
+    "Chuyển màn hình sang tỷ lệ 4:3 bằng cách crop FOV (không tạo viền đen): "
+    .. "màn ngang zoom dọc, màn dọc zoom ngang. Tắt để trả FOV gốc.", 44)
 
 local espGroup = collapsible(pages.render, "esp", true)
 toggleRow(espGroup, "2D box", Config.esp.box2d, function(v)
