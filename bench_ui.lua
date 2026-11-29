@@ -1921,63 +1921,77 @@ note(pages.combat,
 local visualRatioGroup = collapsible(pages.render, "visual ratio", true)
 toggleRow(visualRatioGroup, "4:3 aspect", false, function(v)
     if v then
-        if not _G.BenchAspectCrop then
-            _G.BenchAspectCrop = true
-            local savedFOV = nil
-            local cam = workspace.CurrentCamera
-            if cam then
-                savedFOV = cam.FieldOfView
-                _G.BenchAspectSavedFOV = savedFOV
-            end
-            local targetAspect = 4 / 3
-            local function applyCrop()
-                if not _G.BenchAspectCrop then
-                    return
-                end
-                local c = workspace.CurrentCamera
-                if not c then
+        if not _G.BenchAspectBars then
+            _G.BenchAspectBars = true
+            local barL = new("Frame", {
+                Size = UDim2.new(0.5, 0, 1, 0),
+                Position = UDim2.fromScale(0, 0),
+                BackgroundColor3 = Color3.new(0, 0, 0),
+                BorderSizePixel = 0,
+                ZIndex = 100,
+            }, espGui)
+            local barR = new("Frame", {
+                Size = UDim2.new(0.5, 0, 1, 0),
+                Position = UDim2.fromScale(0.5, 0),
+                BackgroundColor3 = Color3.new(0, 0, 0),
+                BorderSizePixel = 0,
+                ZIndex = 100,
+            }, espGui)
+            local function applyBars()
+                if not _G.BenchAspectBars then
                     return
                 end
                 local vp = viewport()
-                local curAspect = vp.X / math.max(vp.Y, 1)
-                -- crop by adjusting FOV so horizontal view matches 4:3 (no black bars)
-                if curAspect > targetAspect then
-                    -- wider screen: zoom in (reduce FOV) to crop sides
-                    local baseFOV = _G.BenchAspectSavedFOV or 70
-                    local scale = targetAspect / curAspect
-                    c.FieldOfView = baseFOV * scale
-                elseif curAspect < targetAspect then
-                    local baseFOV = _G.BenchAspectSavedFOV or 70
-                    local scale = curAspect / targetAspect
-                    c.FieldOfView = baseFOV / scale
+                local targetAspect = 4 / 3
+                local currentAspect = vp.X / math.max(vp.Y, 1)
+                if currentAspect > targetAspect then
+                    local barWidth = (vp.X - vp.Y * targetAspect) / 2
+                    barL.Size = UDim2.fromOffset(barWidth, vp.Y)
+                    barL.Position = UDim2.fromOffset(0, 0)
+                    barR.Size = UDim2.fromOffset(barWidth, vp.Y)
+                    barR.Position = UDim2.fromOffset(vp.X - barWidth, 0)
+                elseif currentAspect < targetAspect then
+                    local barHeight = (vp.Y - vp.X / targetAspect) / 2
+                    barL.Size = UDim2.fromOffset(vp.X, barHeight)
+                    barL.Position = UDim2.fromOffset(0, 0)
+                    barR.Size = UDim2.fromOffset(vp.X, barHeight)
+                    barR.Position = UDim2.fromOffset(0, vp.Y - barHeight)
+                else
+                    barL.Size = UDim2.fromOffset(0, 0)
+                    barR.Size = UDim2.fromOffset(0, 0)
                 end
             end
-            applyCrop()
+            applyBars()
+            _G.BenchAspectL = barL
+            _G.BenchAspectR = barR
+            local cam = workspace.CurrentCamera
             if cam then
                 if _G.BenchAspectConn then
                     _G.BenchAspectConn:Disconnect()
                 end
-                _G.BenchAspectConn = cam:GetPropertyChangedSignal("ViewportSize"):Connect(applyCrop)
+                _G.BenchAspectConn = cam:GetPropertyChangedSignal("ViewportSize"):Connect(applyBars)
                 track(_G.BenchAspectConn)
             end
-            _G.BenchAspectApply = applyCrop
         end
     else
+        if _G.BenchAspectL then
+            _G.BenchAspectL:Destroy()
+            _G.BenchAspectL = nil
+        end
+        if _G.BenchAspectR then
+            _G.BenchAspectR:Destroy()
+            _G.BenchAspectR = nil
+        end
         if _G.BenchAspectConn then
             _G.BenchAspectConn:Disconnect()
             _G.BenchAspectConn = nil
         end
-        _G.BenchAspectCrop = false
-        local cam = workspace.CurrentCamera
-        if cam and _G.BenchAspectSavedFOV then
-            cam.FieldOfView = _G.BenchAspectSavedFOV
-            _G.BenchAspectSavedFOV = nil
-        end
+        _G.BenchAspectBars = false
     end
 end)
 note(visualRatioGroup,
-    "Chuyển màn hình sang tỷ lệ 4:3 bằng cách crop FOV (không tạo viền đen): "
-    .. "màn ngang zoom dọc, màn dọc zoom ngang. Tắt để trả FOV gốc.", 44)
+    "Chuyển màn hình sang tỷ lệ 4:3 bằng thanh đen: màn ngang thêm hai bên, "
+    .. "màn dọc thêm trên/dưới. Dùng Panel scale bên tab GUI để thu nhỏ menu.", 44)
 
 local espGroup = collapsible(pages.render, "esp", true)
 toggleRow(espGroup, "2D box", Config.esp.box2d, function(v)
@@ -9592,7 +9606,8 @@ local function initCosmeticsAndMusic()
     if initExpansion5 then pcall(initExpansion5) end
     if initExpansion6 then pcall(initExpansion6) end
     if initExpansion7 then pcall(initExpansion7) end
-    if initExpansion7 then pcall(initExpansion7) end
+    if initExpansion8 then pcall(initExpansion8) end
+    if initExpansion8 then pcall(initExpansion8) end
     if ui.refreshCosThumbs then
         pcall(ui.refreshCosThumbs)
     end
@@ -13023,6 +13038,291 @@ end
 
     if Config.extraSky.enabled then buildExtraSky() end
     print("Expansion 7 loaded: sunset, underwater, desert, cyberpunk")
+end
+
+
+function initExpansion8()
+--// ============================================================
+--// EXPANSION 8: FLOATING ORBS, CAPE FLOW, CHARACTER GLOW, 3D PREVIEW ENHANCE
+--// ============================================================
+
+Config.floatingOrbs = Config.floatingOrbs or {
+    enabled = false,
+    color = Color3.fromRGB(100, 150, 255),
+    count = 6,
+    radius = 3,
+    speed = 1,
+    glow = true,
+}
+Config.capeFlow = Config.capeFlow or {
+    enabled = false,
+    color = Color3.fromRGB(100, 150, 255),
+    color2 = Color3.fromRGB(200, 230, 255),
+    length = 4,
+    flowSpeed = 1,
+}
+Config.charGlow = Config.charGlow or {
+    enabled = false,
+    color = Color3.fromRGB(100, 150, 255),
+    brightness = 2,
+    range = 12,
+    pulse = true,
+}
+
+local floatingOrbParts = {}
+local floatingOrbEmitters = {}
+local capeAtt = nil
+local capeBeam = nil
+local capeEmitter = nil
+local charGlowLight = nil
+
+local function clearFloatingOrbs()
+    for _, p in ipairs(floatingOrbParts) do pcall(function() p:Destroy() end) end
+    for _, e in ipairs(floatingOrbEmitters) do pcall(function() e:Destroy() end) end
+    floatingOrbParts = {}
+    floatingOrbEmitters = {}
+end
+
+local function buildFloatingOrbs()
+    clearFloatingOrbs()
+    if not Config.floatingOrbs.enabled then return end
+    local char = LocalPlayer.Character
+    if not char then return end
+    local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+    if not torso then return end
+    local col = Config.floatingOrbs.color
+    local count = math.clamp(Config.floatingOrbs.count or 6, 2, 16)
+    for i = 1, count do
+        local ang = (i-1) * math.pi * 2 / count
+        local orb = new("Part", {
+            Name = "FloatingOrb" .. i,
+            Size = Vector3.new(0.6, 0.6, 0.6),
+            Transparency = 0.15,
+            Anchored = true,
+            CanCollide = false,
+            CanQuery = false,
+            CanTouch = false,
+            CastShadow = false,
+            Material = Enum.Material.Neon,
+            Color = col,
+            Shape = Enum.PartType.Ball,
+        }, fxFolder)
+        floatingOrbParts[#floatingOrbParts+1] = orb
+        new("PointLight", { Brightness = 1.5, Range = 8, Color = col }, orb)
+        local em = new("ParticleEmitter", {
+            Name = "OrbSparkle",
+            Texture = "rbxasset://textures/particles/sparkles_main.dds",
+            Color = ColorSequence.new(col, col:Lerp(Color3.new(1,1,1), 0.6)),
+            Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.12), NumberSequenceKeypoint.new(1, 0) }),
+            Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) }),
+            Lifetime = NumberRange.new(0.5, 1),
+            Speed = NumberRange.new(0.5, 1.5),
+            SpreadAngle = Vector2.new(180, 180),
+            Rate = 6,
+            LightEmission = 1,
+        }, orb)
+        floatingOrbEmitters[#floatingOrbEmitters+1] = em
+        orb:SetAttribute("Angle", ang)
+        orb:SetAttribute("Radius", Config.floatingOrbs.radius or 3)
+        orb:SetAttribute("Height", 0.5 + (i % 3) * 0.4)
+    end
+end
+
+local function updateFloatingOrbs(dt)
+    if not Config.floatingOrbs.enabled then
+        clearFloatingOrbs()
+        return
+    end
+    if #floatingOrbParts == 0 then buildFloatingOrbs() end
+    local char = LocalPlayer.Character
+    local torso = char and (char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso"))
+    if not torso then return end
+    local t = tick() * (Config.floatingOrbs.speed or 1)
+    local r = Config.floatingOrbs.radius or 3
+    for i, orb in ipairs(floatingOrbParts) do
+        if orb and orb.Parent then
+            local ang = orb:GetAttribute("Angle") or 0
+            local baseR = orb:GetAttribute("Radius") or r
+            local h = orb:GetAttribute("Height") or 0.5
+            local a = ang + t
+            local pos = torso.Position + Vector3.new(math.cos(a) * baseR, h + math.sin(t*2 + i) * 0.3, math.sin(a) * baseR)
+            orb.CFrame = CFrame.new(pos)
+            orb.Color = Config.floatingOrbs.color
+            orb.Transparency = 0.15
+        end
+    end
+end
+
+local function clearCapeFlow()
+    if capeEmitter then pcall(function() capeEmitter:Destroy() end) end
+    if capeBeam then pcall(function() capeBeam:Destroy() end) end
+    if capeAtt then pcall(function() capeAtt:Destroy() end) end
+    capeEmitter = nil
+    capeBeam = nil
+    capeAtt = nil
+end
+
+local function buildCapeFlow()
+    clearCapeFlow()
+    if not Config.capeFlow.enabled then return end
+    local char = LocalPlayer.Character
+    if not char then return end
+    local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+    if not torso then return end
+    local col = Config.capeFlow.color
+    local col2 = Config.capeFlow.color2
+    local len = Config.capeFlow.length or 4
+    capeAtt = new("Attachment", { Name = "CapeAtt", Position = Vector3.new(0, 0.5, 0.4) }, torso)
+    local att2 = new("Attachment", { Name = "CapeAtt2", Position = Vector3.new(0, -len, 0.4) }, torso)
+    capeBeam = new("Beam", {
+        Name = "CapeBeam",
+        Attachment0 = capeAtt,
+        Attachment1 = att2,
+        Color = ColorSequence.new(col, col2),
+        Width0 = 2.5,
+        Width1 = 0.3,
+        LightEmission = 1,
+        LightInfluence = 0,
+        FaceCamera = true,
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        TextureMode = Enum.TextureMode.Stretch,
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.1),
+            NumberSequenceKeypoint.new(1, 0.6),
+        }),
+    }, torso)
+    capeEmitter = new("ParticleEmitter", {
+        Name = "CapeFlow",
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        Color = ColorSequence.new(col, col2),
+        Size = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.2),
+            NumberSequenceKeypoint.new(0.5, 0.5),
+            NumberSequenceKeypoint.new(1, 0),
+        }),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.1),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+        Lifetime = NumberRange.new(0.6, 1.2),
+        Speed = NumberRange.new(3, 7),
+        SpreadAngle = Vector2.new(15, 15),
+        Acceleration = Vector3.new(0, -1, 2),
+        Rate = 30,
+        LightEmission = 1,
+        EmissionDirection = Enum.NormalId.Back,
+    }, torso)
+end
+
+local function updateCapeFlow(dt)
+    if not Config.capeFlow.enabled then
+        clearCapeFlow()
+        return
+    end
+    if not capeBeam then buildCapeFlow() end
+    if capeBeam and capeBeam.Parent then
+        capeBeam.Width0 = 2.5 * (Config.capeFlow.length or 4) / 4
+        capeBeam.Color = ColorSequence.new(Config.capeFlow.color, Config.capeFlow.color2)
+    end
+    if capeEmitter and capeEmitter.Parent then
+        capeEmitter.Rate = 30
+        capeEmitter.Speed = NumberRange.new(3 * (Config.capeFlow.flowSpeed or 1), 7 * (Config.capeFlow.flowSpeed or 1))
+        capeEmitter.Color = ColorSequence.new(Config.capeFlow.color, Config.capeFlow.color2)
+    end
+end
+
+local function clearCharGlow()
+    if charGlowLight then pcall(function() charGlowLight:Destroy() end) end
+    charGlowLight = nil
+end
+
+local function buildCharGlow()
+    clearCharGlow()
+    if not Config.charGlow.enabled then return end
+    local char = LocalPlayer.Character
+    if not char then return end
+    local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+    if not torso then return end
+    local col = Config.charGlow.color
+    charGlowLight = new("PointLight", {
+        Name = "CharGlow",
+        Color = col,
+        Brightness = Config.charGlow.brightness or 2,
+        Range = Config.charGlow.range or 12,
+    }, torso)
+    -- highlight
+    new("Highlight", {
+        Name = "CharGlowHighlight",
+        FillColor = col,
+        OutlineColor = col:Lerp(Color3.new(1,1,1), 0.5),
+        FillTransparency = 0.6,
+        OutlineTransparency = 0.3,
+    }, char)
+end
+
+local function updateCharGlow(dt)
+    if not Config.charGlow.enabled then
+        clearCharGlow()
+        return
+    end
+    if not charGlowLight then buildCharGlow() end
+    if charGlowLight and charGlowLight.Parent then
+        charGlowLight.Color = Config.charGlow.color
+        charGlowLight.Brightness = Config.charGlow.brightness or 2
+        charGlowLight.Range = Config.charGlow.range or 12
+        if Config.charGlow.pulse then
+            local t = tick()
+            charGlowLight.Brightness = (Config.charGlow.brightness or 2) * (1 + math.sin(t*2.5)*0.25)
+        end
+    end
+end
+
+--// UI
+local exp8Page = pages.render or pages.gui
+section(exp8Page, "floating orbs")
+toggleRow(exp8Page, "Floating orbs", Config.floatingOrbs.enabled, function(v)
+    Config.floatingOrbs.enabled = v
+    if v then buildFloatingOrbs() else clearFloatingOrbs() end
+end)
+colorPicker(exp8Page, "Orb color", Config.floatingOrbs, "color", function() clearFloatingOrbs(); buildFloatingOrbs() end)
+sliderRow(exp8Page, "Count", 2, 16, Config.floatingOrbs.count, "", function(v) Config.floatingOrbs.count = math.floor(v); clearFloatingOrbs(); buildFloatingOrbs() end)
+sliderRow(exp8Page, "Radius", 1.5, 6, Config.floatingOrbs.radius, " stud", function(v) Config.floatingOrbs.radius = v end)
+sliderRow(exp8Page, "Speed", 0.2, 3, Config.floatingOrbs.speed, "x", function(v) Config.floatingOrbs.speed = v end)
+toggleRow(exp8Page, "Glow", Config.floatingOrbs.glow, function(v) Config.floatingOrbs.glow = v end)
+
+section(exp8Page, "cape flow")
+toggleRow(exp8Page, "Cape flow", Config.capeFlow.enabled, function(v)
+    Config.capeFlow.enabled = v
+    if v then buildCapeFlow() else clearCapeFlow() end
+end)
+colorPicker(exp8Page, "Cape color", Config.capeFlow, "color", function() clearCapeFlow(); buildCapeFlow() end)
+colorPicker(exp8Page, "Cape color 2", Config.capeFlow, "color2", function() clearCapeFlow(); buildCapeFlow() end)
+sliderRow(exp8Page, "Length", 2, 8, Config.capeFlow.length, " stud", function(v) Config.capeFlow.length = v end)
+sliderRow(exp8Page, "Flow speed", 0.2, 3, Config.capeFlow.flowSpeed, "x", function(v) Config.capeFlow.flowSpeed = v end)
+
+section(exp8Page, "character glow")
+toggleRow(exp8Page, "Character glow", Config.charGlow.enabled, function(v)
+    Config.charGlow.enabled = v
+    if v then buildCharGlow() else clearCharGlow() end
+end)
+colorPicker(exp8Page, "Glow color", Config.charGlow, "color", function() clearCharGlow(); buildCharGlow() end)
+sliderRow(exp8Page, "Brightness", 0.5, 5, Config.charGlow.brightness, "", function(v) Config.charGlow.brightness = v end)
+sliderRow(exp8Page, "Range", 4, 24, Config.charGlow.range, " stud", function(v) Config.charGlow.range = v end)
+toggleRow(exp8Page, "Pulse", Config.charGlow.pulse, function(v) Config.charGlow.pulse = v end)
+
+-- updateExpansion8
+local _origUpdateExpansion8 = updateExpansion
+updateExpansion = function(dt)
+    if _origUpdateExpansion8 then pcall(_origUpdateExpansion8, dt) end
+    updateFloatingOrbs(dt)
+    updateCapeFlow(dt)
+    updateCharGlow(dt)
+end
+
+    buildFloatingOrbs()
+    buildCapeFlow()
+    buildCharGlow()
+    print("Expansion 8 loaded: floating orbs, cape flow, character glow")
 end
 
 end
