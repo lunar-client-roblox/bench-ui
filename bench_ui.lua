@@ -656,7 +656,7 @@ local function applySettingsData(data)
     Config.orbit.color = keepColor(Config.orbit.color, Color3.fromRGB(255, 220, 80))
     Config.crosshair.color = keepColor(Config.crosshair.color, Color3.fromRGB(0, 255, 200))
 
-    Config.cosmetic.selected = math.floor(math.clamp(tonumber(Config.cosmetic.selected) or 1, 1, 11))
+    Config.cosmetic.selected = math.floor(math.clamp(tonumber(Config.cosmetic.selected) or 1, 1, 17))
     Config.aim.mode = math.floor(math.clamp(tonumber(Config.aim.mode) or 1, 1, #AIM_MODES))
     Config.aim.part = math.floor(math.clamp(tonumber(Config.aim.part) or 1, 1, #AIM_PARTS))
     Config.aim.fov = math.clamp(tonumber(Config.aim.fov) or 220, 80, 600)
@@ -1892,7 +1892,7 @@ end
 
 local function selectTab(key)
     activeTab = key
-    viewKey = key
+    local viewKey = key
     for name, btn in pairs(tabButtons) do
         local active = name == key
         btn.BackgroundColor3 = active and Theme.accent or Theme.bg2
@@ -2276,11 +2276,6 @@ local COSMETIC_DEFS = {
     { key = "dragon", label = "Neon Dragon", desc = "Animated flying pet", cat = "pet" },
     { key = "firedragon", label = "Fire Dragon", desc = "Fire trail when moving", cat = "pet" },
     { key = "orb", label = "Orb Vortex", desc = "Toroidal magenta vortex", cat = "aura" },
-    { key = "cape", label = "Energy Cape", desc = "Flowing particle cape", cat = "wing" },
-    { key = "starCrown", label = "Star Crown", desc = "Crown with orbiting stars", cat = "head" },
-    { key = "energyOrb", label = "Energy Orbs", desc = "Floating orbs around body", cat = "aura" },
-    { key = "constellationAura", label = "Constellation Aura", desc = "Star map around body", cat = "aura" },
-    { key = "neonHalo", label = "Neon Halo", desc = "Glowing neon ring", cat = "head" },
     { key = "cape", label = "Energy Cape", desc = "Flowing particle cape", cat = "wing" },
     { key = "starCrown", label = "Star Crown", desc = "Crown with orbiting stars", cat = "head" },
     { key = "energyOrb", label = "Energy Orbs", desc = "Floating orbs around body", cat = "aura" },
@@ -13906,10 +13901,8 @@ updateExpansion = function(dt)
     updateRainbowSky(dt)
 end
 
-function initExpansion9()
     buildTrail()
     print("Expansion 9 loaded: trail fx, hit flash, screen shake, rainbow sky")
-end
 end
 
 
@@ -14271,14 +14264,12 @@ updateExpansion = function(dt)
     updateVoidAura(dt)
 end
 
-function initExpansion10()
     buildIceWings()
     buildFireWings()
     buildLightningWings()
     buildCrystalCrown()
     buildVoidAura()
     print("Expansion 10 loaded: ice/fire/lightning wings, crystal crown, void aura")
-end
 end
 
 
@@ -14578,11 +14569,9 @@ updateExpansion = function(dt)
     updateAngelAura(dt)
 end
 
-function initExpansion11()
     buildAngelWings()
     buildAngelAura()
     print("Expansion 11 loaded: angel wings, angel aura")
-end
 end
 
 
@@ -14813,10 +14802,8 @@ updateExpansion = function(dt)
     updateExtraWeather(dt)
 end
 
-function initExpansion12()
     if Config.extraWeather.enabled then buildExtraWeather() end
     print("Expansion 12 loaded: blizzard, sandstorm, cherry blossom, leaves")
-end
 end
 
 function initExpansion13()
@@ -21268,10 +21255,7 @@ updateExpansion = function(dt)
     updatePreset(dt)
 end
 
-function initExpansion13()
     print("Expansion 13 loaded: 300 cosmetic presets")
-end
-
 end
 function initExpansion14()
 
@@ -26967,11 +26951,8 @@ updateExpansion=function(dt)
     updatePresetAura(dt)
 end
 
-function initExpansion14()
     applyPresetSky()
     print("Expansion 14 loaded: sky/weather/aura preset catalogs")
-end
-
 end
 function initExpansion15()
 
@@ -30194,10 +30175,7 @@ updateExpansion=function(dt)
     if _origUpdateExpansion15 then pcall(_origUpdateExpansion15,dt) end
     updateElite(dt)
 end
-function initExpansion15()
     print("Expansion 15 loaded: 150 elite presets")
-end
-
 end
 end
 
