@@ -9933,6 +9933,7 @@ local function initCosmeticsAndMusic()
     if initExpansion6 then pcall(initExpansion6) end
     if initExpansion7 then pcall(initExpansion7) end
     if initExpansion8 then pcall(initExpansion8) end
+    if initExpansion9 then pcall(initExpansion9) end
     if initExpansion8 then pcall(initExpansion8) end
     if ui.refreshCosThumbs then
         pcall(ui.refreshCosThumbs)
@@ -13649,6 +13650,257 @@ end
     buildCapeFlow()
     buildCharGlow()
     print("Expansion 8 loaded: floating orbs, cape flow, character glow")
+end
+
+
+function initExpansion9()
+--// ============================================================
+--// EXPANSION 9: TRAIL EFFECTS, HIT FLASH, SCREEN SHAKE, RAINBOW SKY
+--// ============================================================
+
+Config.trailFx = Config.trailFx or {
+    enabled = false,
+    type = 1, -- 1 fire, 2 ice, 3 lightning, 4 rainbow, 5 void
+    color = Color3.fromRGB(255, 120, 30),
+    length = 1.5,
+    width = 0.4,
+}
+Config.hitFlash = Config.hitFlash or {
+    enabled = true,
+    color = Color3.fromRGB(255, 80, 80),
+    duration = 0.15,
+    shake = 0.3,
+}
+Config.screenShake = Config.screenShake or {
+    enabled = false,
+    intensity = 0.5,
+    duration = 0.2,
+}
+Config.rainbowSky = Config.rainbowSky or {
+    enabled = false,
+    speed = 1,
+    saturation = 0.8,
+}
+
+local trailPart = nil
+local trailEmitter = nil
+local trailAttachment0 = nil
+local trailAttachment1 = nil
+local trailBeam = nil
+local hitFlashFrame = nil
+local shakeAcc = 0
+local shakeIntensity = 0
+
+local TRAIL_COLORS = {
+    [1] = { Color3.fromRGB(255, 120, 30), Color3.fromRGB(255, 40, 0) },
+    [2] = { Color3.fromRGB(180, 230, 255), Color3.fromRGB(100, 180, 255) },
+    [3] = { Color3.fromRGB(200, 220, 255), Color3.fromRGB(120, 160, 255) },
+    [4] = { Color3.fromRGB(255, 0, 255), Color3.fromRGB(0, 255, 255) },
+    [5] = { Color3.fromRGB(80, 0, 160), Color3.fromRGB(20, 0, 60) },
+}
+
+local function clearTrail()
+    if trailBeam then pcall(function() trailBeam:Destroy() end) end
+    if trailAttachment0 then pcall(function() trailAttachment0:Destroy() end) end
+    if trailAttachment1 then pcall(function() trailAttachment1:Destroy() end) end
+    if trailEmitter then pcall(function() trailEmitter:Destroy() end) end
+    if trailPart then pcall(function() trailPart:Destroy() end) end
+    trailBeam = nil
+    trailAttachment0 = nil
+    trailAttachment1 = nil
+    trailEmitter = nil
+    trailPart = nil
+end
+
+local function buildTrail()
+    clearTrail()
+    if not Config.trailFx.enabled then return end
+    local char = LocalPlayer.Character
+    if not char then return end
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local colors = TRAIL_COLORS[Config.trailFx.type or 1] or TRAIL_COLORS[1]
+    local col = Config.trailFx.color or colors[1]
+    local col2 = colors[2]
+    local part = new("Part", {
+        Name = "TrailPart",
+        Size = Vector3.new(0.2, 0.2, 0.2),
+        Transparency = 1,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+    }, fxFolder)
+    trailPart = part
+    trailAttachment0 = new("Attachment", { Name = "Trail0", Position = Vector3.new(0, 0.5, 0) }, part)
+    trailAttachment1 = new("Attachment", { Name = "Trail1", Position = Vector3.new(0, -0.5, 0) }, part)
+    trailBeam = new("Beam", {
+        Name = "TrailBeam",
+        Attachment0 = trailAttachment0,
+        Attachment1 = trailAttachment1,
+        Color = ColorSequence.new(col, col2),
+        Width0 = Config.trailFx.width or 0.4,
+        Width1 = 0.05,
+        LightEmission = 1,
+        LightInfluence = 0,
+        FaceCamera = true,
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        TextureMode = Enum.TextureMode.Stretch,
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.1),
+            NumberSequenceKeypoint.new(1, 0.9),
+        }),
+    }, part)
+    trailEmitter = new("ParticleEmitter", {
+        Name = "TrailParticles",
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        Color = ColorSequence.new(col, col2),
+        Size = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.3),
+            NumberSequenceKeypoint.new(1, 0),
+        }),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.2),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+        Lifetime = NumberRange.new(0.4, 0.8),
+        Speed = NumberRange.new(0.5, 2),
+        SpreadAngle = Vector2.new(30, 30),
+        Rate = 25,
+        LightEmission = 1,
+        Acceleration = Vector3.new(0, 1, 0),
+    }, part)
+end
+
+local function updateTrail(dt)
+    if not Config.trailFx.enabled then
+        clearTrail()
+        return
+    end
+    if not trailPart then buildTrail() end
+    if not trailPart then return end
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    trailPart.CFrame = root.CFrame
+    if trailBeam then
+        trailBeam.Width0 = Config.trailFx.width or 0.4
+        local colors = TRAIL_COLORS[Config.trailFx.type or 1] or TRAIL_COLORS[1]
+        trailBeam.Color = ColorSequence.new(colors[1], colors[2])
+    end
+    if trailEmitter then
+        trailEmitter.Rate = 25
+    end
+end
+
+local function doHitFlash()
+    if not Config.hitFlash.enabled then return end
+    if not hitFlashFrame then
+        hitFlashFrame = new("Frame", {
+            Name = "HitFlash",
+            Size = UDim2.fromScale(1, 1),
+            Position = UDim2.fromScale(0, 0),
+            BackgroundColor3 = Config.hitFlash.color,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 200,
+        }, espGui)
+    end
+    hitFlashFrame.BackgroundColor3 = Config.hitFlash.color
+    hitFlashFrame.BackgroundTransparency = 0.4
+    -- fade out
+    task.delay(Config.hitFlash.duration or 0.15, function()
+        if hitFlashFrame and hitFlashFrame.Parent then
+            -- animate fade
+            for i = 1, 10 do
+                task.delay(i * 0.015, function()
+                    if hitFlashFrame and hitFlashFrame.Parent then
+                        hitFlashFrame.BackgroundTransparency = 0.4 + i * 0.06
+                    end
+                end)
+            end
+        end
+    end)
+    -- screen shake
+    if Config.screenShake.enabled then
+        shakeIntensity = Config.screenShake.intensity or 0.5
+        shakeAcc = Config.screenShake.duration or 0.2
+    end
+end
+
+local function updateScreenShake(dt)
+    if shakeAcc <= 0 then return end
+    shakeAcc = shakeAcc - dt
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    local intensity = shakeIntensity * (shakeAcc / (Config.screenShake.duration or 0.2))
+    cam.CFrame = cam.CFrame * CFrame.new(
+        (math.random() - 0.5) * intensity,
+        (math.random() - 0.5) * intensity,
+        0
+    )
+end
+
+local function updateRainbowSky(dt)
+    if not Config.rainbowSky.enabled then return end
+    local t = tick() * (Config.rainbowSky.speed or 1)
+    local sat = Config.rainbowSky.saturation or 0.8
+    local col = Color3.fromHSV(t % 1, sat, 1)
+    pcall(function()
+        Lighting.Ambient = col
+        Lighting.OutdoorAmbient = col:Lerp(Color3.new(1,1,1), 0.3)
+        Lighting.FogColor = col
+    end)
+end
+
+--// UI
+local fxPage = pages.render or pages.gui
+section(fxPage, "trail fx")
+toggleRow(fxPage, "Trail FX", Config.trailFx.enabled, function(v)
+    Config.trailFx.enabled = v
+    if v then buildTrail() else clearTrail() end
+end)
+cycleRow(fxPage, "Trail type", { "Fire", "Ice", "Lightning", "Rainbow", "Void" }, Config.trailFx.type, function(i)
+    Config.trailFx.type = i
+    clearTrail(); buildTrail()
+end)
+colorPicker(fxPage, "Trail color", Config.trailFx, "color", function() clearTrail(); buildTrail() end)
+sliderRow(fxPage, "Width", 0.1, 1.5, Config.trailFx.width, "", function(v) Config.trailFx.width = v end)
+
+section(fxPage, "hit flash")
+toggleRow(fxPage, "Hit flash", Config.hitFlash.enabled, function(v) Config.hitFlash.enabled = v end)
+colorPicker(fxPage, "Flash color", Config.hitFlash, "color", function() end)
+sliderRow(fxPage, "Duration", 0.05, 0.5, Config.hitFlash.duration, " s", function(v) Config.hitFlash.duration = v end)
+sliderRow(fxPage, "Shake", 0, 1, Config.hitFlash.shake, "", function(v) Config.hitFlash.shake = v end)
+
+section(fxPage, "screen shake")
+toggleRow(fxPage, "Screen shake", Config.screenShake.enabled, function(v) Config.screenShake.enabled = v end)
+sliderRow(fxPage, "Intensity", 0, 2, Config.screenShake.intensity, "", function(v) Config.screenShake.intensity = v end)
+sliderRow(fxPage, "Duration", 0.1, 0.5, Config.screenShake.duration, " s", function(v) Config.screenShake.duration = v end)
+-- test button
+buttonRow(fxPage, "TEST HIT FLASH", Color3.fromRGB(200, 60, 60), function()
+    doHitFlash()
+end)
+
+section(fxPage, "rainbow sky")
+toggleRow(fxPage, "Rainbow sky", Config.rainbowSky.enabled, function(v) Config.rainbowSky.enabled = v end)
+sliderRow(fxPage, "Speed", 0.2, 3, Config.rainbowSky.speed, "x", function(v) Config.rainbowSky.speed = v end)
+sliderRow(fxPage, "Saturation", 0.3, 1, Config.rainbowSky.saturation, "", function(v) Config.rainbowSky.saturation = v end)
+
+-- updateExpansion9
+local _origUpdateExpansion9 = updateExpansion
+updateExpansion = function(dt)
+    if _origUpdateExpansion9 then pcall(_origUpdateExpansion9, dt) end
+    updateTrail(dt)
+    updateScreenShake(dt)
+    updateRainbowSky(dt)
+end
+
+function initExpansion9()
+    buildTrail()
+    print("Expansion 9 loaded: trail fx, hit flash, screen shake, rainbow sky")
+end
 end
 
 end
