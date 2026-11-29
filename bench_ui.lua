@@ -9603,7 +9603,8 @@ local function initCosmeticsAndMusic()
     if initExpansion2 then pcall(initExpansion2) end
     if initExpansion3 then pcall(initExpansion3) end
     if initExpansion4 then pcall(initExpansion4) end
-    if initExpansion4 then pcall(initExpansion4) end
+    if initExpansion5 then pcall(initExpansion5) end
+    if initExpansion5 then pcall(initExpansion5) end
     if ui.refreshCosThumbs then
         pcall(ui.refreshCosThumbs)
     end
@@ -11933,6 +11934,453 @@ end
     buildStarMap()
     buildRainPuddles()
     print("Expansion 4 loaded: star map, rain puddles, lightning flash")
+end
+
+
+function initExpansion5()
+--// ============================================================
+--// EXPANSION 5: AURORA SKY, STARS, CLOUDS, SUN/MOON, SHOOTING STARS
+--// ============================================================
+
+Config.auroraSky = Config.auroraSky or {
+    enabled = true,
+    preset = 1, -- 1 aurora night, 2 dawn, 3 dusk, 4 deep space, 5 storm
+    aurora = true,
+    auroraColors = { Color3.fromRGB(80, 255, 180), Color3.fromRGB(120, 180, 255), Color3.fromRGB(200, 120, 255) },
+    auroraIntensity = 1,
+    auroraSpeed = 1,
+    stars = true,
+    starDensity = 1,
+    shootingStars = true,
+    clouds = true,
+    cloudColor = Color3.fromRGB(120, 130, 160),
+    sunMoon = true,
+    fog = true,
+    skyRotation = 0,
+}
+
+local skyFolder = nil
+local auroraCurtains = {}
+local starEmitter = nil
+local cloudEmitters = {}
+local sunPart = nil
+local moonPart = nil
+local shootingStarAcc = 0
+
+local PRESETS = {
+    { name = "Aurora Night", ambient = Color3.fromRGB(20, 30, 60), outdoor = Color3.fromRGB(80, 120, 200), fog = Color3.fromRGB(30, 40, 80), exposure = 0.8 },
+    { name = "Dawn", ambient = Color3.fromRGB(120, 90, 80), outdoor = Color3.fromRGB(255, 180, 120), fog = Color3.fromRGB(220, 160, 120), exposure = 1.1 },
+    { name = "Dusk", ambient = Color3.fromRGB(90, 60, 90), outdoor = Color3.fromRGB(220, 120, 80), fog = Color3.fromRGB(140, 90, 120), exposure = 0.9 },
+    { name = "Deep Space", ambient = Color3.fromRGB(10, 10, 30), outdoor = Color3.fromRGB(40, 40, 80), fog = Color3.fromRGB(10, 10, 30), exposure = 0.6 },
+    { name = "Storm", ambient = Color3.fromRGB(40, 45, 55), outdoor = Color3.fromRGB(80, 90, 110), fog = Color3.fromRGB(60, 65, 75), exposure = 0.7 },
+}
+
+local function clearSky()
+    if skyFolder then pcall(function() skyFolder:Destroy() end) end
+    skyFolder = nil
+    auroraCurtains = {}
+    starEmitter = nil
+    cloudEmitters = {}
+    sunPart = nil
+    moonPart = nil
+end
+
+local function applySkyPreset()
+    local preset = PRESETS[Config.auroraSky.preset or 1] or PRESETS[1]
+    pcall(function()
+        Lighting.Ambient = preset.ambient
+        Lighting.OutdoorAmbient = preset.outdoor
+        Lighting.FogColor = preset.fog
+        Lighting.ExposureCompensation = preset.exposure
+    end)
+    -- Atmosphere
+    local atm = Lighting:FindFirstChild("AuroraAtmosphere")
+    if not atm then
+        atm = new("Atmosphere", { Name = "AuroraAtmosphere" }, Lighting)
+    end
+    pcall(function()
+        atm.Color = preset.fog
+        atm.Decay = preset.fog:Lerp(Color3.new(1,1,1), 0.4)
+        atm.Glare = 0.1
+        atm.Haze = 2
+        atm.Density = 0.3
+        atm.Offset = 0
+    end)
+end
+
+local function buildAuroraCurtains()
+    for _, c in ipairs(auroraCurtains) do pcall(function() c:Destroy() end) end
+    auroraCurtains = {}
+    if not Config.auroraSky.aurora then return end
+    local folder = skyFolder or new("Folder", { Name = "BenchSky" }, fxFolder)
+    skyFolder = folder
+    local colors = Config.auroraSky.auroraColors
+    local intensity = Config.auroraSky.auroraIntensity or 1
+    for i = 1, 5 do
+        local col = colors[((i-1) % #colors) + 1]
+        -- a large vertical sheet (curtain) far above
+        local height = 80 + i * 15
+        local width = 200 + i * 40
+        local part = new("Part", {
+            Name = "AuroraCurtain" .. i,
+            Size = Vector3.new(width, 0.4, 60),
+            Transparency = 0.55,
+            Anchored = true,
+            CanCollide = false,
+            CanQuery = false,
+            CanTouch = false,
+            CastShadow = false,
+            Material = Enum.Material.Neon,
+            Color = col,
+            CFrame = CFrame.new(0, height, -60 - i*20) * CFrame.Angles(math.rad(-10), 0, 0),
+        }, folder)
+        auroraCurtains[#auroraCurtains+1] = { part = part, baseY = height, phase = i * 1.3, col = col, width = width }
+        -- glow emitter on curtain
+        new("ParticleEmitter", {
+            Name = "AuroraGlow",
+            Texture = "rbxasset://textures/particles/smoke_main.dds",
+            Color = ColorSequence.new(col, col:Lerp(Color3.new(1,1,1), 0.5)),
+            Size = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 8),
+                NumberSequenceKeypoint.new(0.5, 14),
+                NumberSequenceKeypoint.new(1, 6),
+            }),
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.7),
+                NumberSequenceKeypoint.new(0.5, 0.5),
+                NumberSequenceKeypoint.new(1, 0.9),
+            }),
+            Lifetime = NumberRange.new(3, 6),
+            Speed = NumberRange.new(0.5, 2),
+            SpreadAngle = Vector2.new(180, 180),
+            Rate = 6 * intensity,
+            LightEmission = 1,
+            Acceleration = Vector3.new(0, 0.5, 0),
+        }, part)
+        new("PointLight", { Brightness = 2 * intensity, Range = 80, Color = col }, part)
+    end
+end
+
+local function updateAurora(dt)
+    if not Config.auroraSky.aurora then return end
+    local t = tick() * (Config.auroraSky.auroraSpeed or 1)
+    for i, c in ipairs(auroraCurtains) do
+        if c.part and c.part.Parent then
+            local wave = math.sin(t * 0.4 + c.phase) * 8
+            local tilt = math.sin(t * 0.25 + c.phase * 0.7) * 0.15
+            c.part.CFrame = CFrame.new(0, c.baseY + wave, -60 - i*20) * CFrame.Angles(math.rad(-10) + tilt, math.sin(t*0.15 + c.phase)*0.05, 0)
+            c.part.Transparency = 0.5 + math.sin(t * 0.6 + c.phase) * 0.15
+            c.part.Size = Vector3.new(c.width * (1 + math.sin(t*0.3 + c.phase)*0.05), 0.4, 60)
+        end
+    end
+end
+
+local function buildStars()
+    if starEmitter then pcall(function() starEmitter:Destroy() end) end
+    starEmitter = nil
+    if not Config.auroraSky.stars then return end
+    local folder = skyFolder or new("Folder", { Name = "BenchSky" }, fxFolder)
+    skyFolder = folder
+    local part = new("Part", {
+        Name = "StarFieldPart",
+        Size = Vector3.new(4, 4, 4),
+        Transparency = 1,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+    }, folder)
+    local density = math.clamp(Config.auroraSky.starDensity or 1, 0.3, 3)
+    starEmitter = new("ParticleEmitter", {
+        Name = "Stars",
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        Color = ColorSequence.new(Color3.new(1,1,1), Color3.fromRGB(200, 220, 255)),
+        Size = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.15),
+            NumberSequenceKeypoint.new(1, 0.05),
+        }),
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.1),
+            NumberSequenceKeypoint.new(1, 0.4),
+        }),
+        Lifetime = NumberRange.new(100, 100),
+        Speed = NumberRange.new(0, 0),
+        SpreadAngle = Vector2.new(180, 180),
+        Rate = 80 * density,
+        LightEmission = 1,
+        RotSpeed = NumberRange.new(-5, 5),
+    }, part)
+    starEmitter._part = part
+end
+
+local function updateStars(dt)
+    if not Config.auroraSky.stars then
+        if starEmitter then pcall(function() starEmitter:Destroy() end); starEmitter = nil end
+        return
+    end
+    if not starEmitter then buildStars() end
+    if not starEmitter then return end
+    local part = starEmitter._part
+    if not part or not part.Parent then return end
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    part.CFrame = CFrame.new(cam.CFrame.Position)
+    starEmitter.Rate = 80 * math.clamp(Config.auroraSky.starDensity or 1, 0.3, 3)
+end
+
+local function spawnShootingStar()
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    local pos = cam.CFrame.Position
+    local dir = Vector3.new(math.random(-1,1), math.random(0,1)*0.5 + 0.3, math.random(-1,1)).Unit
+    local start = pos + dir * 60 + Vector3.new(0, 30, 0)
+    local endp = start - dir * 80
+    local mid = (start + endp) * 0.5
+    local len = (start - endp).Magnitude
+    local part = new("Part", {
+        Name = "ShootingStar",
+        Size = Vector3.new(0.2, 0.2, len),
+        Transparency = 0.2,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+        Material = Enum.Material.Neon,
+        Color = Color3.fromRGB(255, 255, 220),
+        CFrame = CFrame.lookAt(mid, endp),
+    }, fxFolder)
+    new("PointLight", { Brightness = 4, Range = 20, Color = Color3.fromRGB(255, 255, 220) }, part)
+    local em = new("ParticleEmitter", {
+        Name = "ShootingTrail",
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        Color = ColorSequence.new(Color3.fromRGB(255,255,220), Color3.fromRGB(255, 180, 100)),
+        Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0) }),
+        Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) }),
+        Lifetime = NumberRange.new(0.3, 0.6),
+        Speed = NumberRange.new(0, 0),
+        Rate = 40,
+        LightEmission = 1,
+    }, part)
+    task.delay(0.8, function()
+        if part and part.Parent then part:Destroy() end
+    end)
+end
+
+local function updateShootingStars(dt)
+    if not Config.auroraSky.shootingStars then return end
+    shootingStarAcc = shootingStarAcc + dt
+    if shootingStarAcc >= (4 + math.random() * 6) then
+        shootingStarAcc = 0
+        if math.random() < 0.6 then
+            spawnShootingStar()
+        end
+    end
+end
+
+local function buildClouds()
+    for _, c in ipairs(cloudEmitters) do pcall(function() c:Destroy() end) end
+    cloudEmitters = {}
+    if not Config.auroraSky.clouds then return end
+    local folder = skyFolder or new("Folder", { Name = "BenchSky" }, fxFolder)
+    skyFolder = folder
+    local col = Config.auroraSky.cloudColor
+    for i = 1, 4 do
+        local part = new("Part", {
+            Name = "CloudPart" .. i,
+            Size = Vector3.new(60, 1, 60),
+            Transparency = 1,
+            Anchored = true,
+            CanCollide = false,
+            CanQuery = false,
+            CanTouch = false,
+            CastShadow = false,
+        }, folder)
+        local em = new("ParticleEmitter", {
+            Name = "Clouds",
+            Texture = "rbxasset://textures/particles/smoke_main.dds",
+            Color = ColorSequence.new(col, col:Lerp(Color3.new(1,1,1), 0.3)),
+            Size = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 12),
+                NumberSequenceKeypoint.new(0.5, 18),
+                NumberSequenceKeypoint.new(1, 10),
+            }),
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0.6),
+                NumberSequenceKeypoint.new(0.5, 0.5),
+                NumberSequenceKeypoint.new(1, 0.8),
+            }),
+            Lifetime = NumberRange.new(8, 14),
+            Speed = NumberRange.new(0.5, 1.5),
+            SpreadAngle = Vector2.new(180, 180),
+            Acceleration = Vector3.new(0, 0.1, 0),
+            Rate = 4,
+            LightEmission = 0.2,
+            RotSpeed = NumberRange.new(-8, 8),
+            EmissionDirection = Enum.NormalId.Top,
+        }, part)
+        em._part = part
+        em._offset = Vector3.new(math.random(-40,40), 60 + i*8, math.random(-40,40))
+        cloudEmitters[#cloudEmitters+1] = em
+    end
+end
+
+local function updateClouds(dt)
+    if not Config.auroraSky.clouds then
+        for _, c in ipairs(cloudEmitters) do pcall(function() c:Destroy() end) end
+        cloudEmitters = {}
+        return
+    end
+    if #cloudEmitters == 0 then buildClouds() end
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    local pos = cam.CFrame.Position
+    for _, em in ipairs(cloudEmitters) do
+        if em and em._part and em._part.Parent then
+            em._part.CFrame = CFrame.new(pos + em._offset)
+            em.Rate = 4
+        end
+    end
+end
+
+local function buildSunMoon()
+    if sunPart then pcall(function() sunPart:Destroy() end) end
+    if moonPart then pcall(function() moonPart:Destroy() end) end
+    sunPart = nil
+    moonPart = nil
+    if not Config.auroraSky.sunMoon then return end
+    local folder = skyFolder or new("Folder", { Name = "BenchSky" }, fxFolder)
+    skyFolder = folder
+    -- sun
+    local sun = new("Part", {
+        Name = "Sun",
+        Size = Vector3.new(6, 6, 0.5),
+        Transparency = 0.1,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+        Material = Enum.Material.Neon,
+        Color = Color3.fromRGB(255, 220, 120),
+        Shape = Enum.PartType.Cylinder,
+    }, folder)
+    sunPart = sun
+    -- moon
+    local moon = new("Part", {
+        Name = "Moon",
+        Size = Vector3.new(4, 4, 0.5),
+        Transparency = 0.05,
+        Anchored = true,
+        CanCollide = false,
+        CanQuery = false,
+        CanTouch = false,
+        CastShadow = false,
+        Material = Enum.Material.Neon,
+        Color = Color3.fromRGB(220, 220, 240),
+        Shape = Enum.PartType.Cylinder,
+    }, folder)
+    moonPart = moon
+end
+
+local function updateSunMoon(dt)
+    if not Config.auroraSky.sunMoon then
+        if sunPart then pcall(function() sunPart:Destroy() end); sunPart = nil end
+        if moonPart then pcall(function() moonPart:Destroy() end); moonPart = nil end
+        return
+    end
+    if not sunPart then buildSunMoon() end
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    local pos = cam.CFrame.Position
+    local t = tick() * 0.05
+    if sunPart and sunPart.Parent then
+        sunPart.CFrame = CFrame.new(pos + Vector3.new(math.cos(t)*60, 40, math.sin(t)*60))
+        sunPart.CFrame = CFrame.lookAt(sunPart.Position, pos)
+    end
+    if moonPart and moonPart.Parent then
+        moonPart.CFrame = CFrame.new(pos + Vector3.new(-math.cos(t)*60, -20, -math.sin(t)*60))
+        moonPart.CFrame = CFrame.lookAt(moonPart.Position, pos)
+    end
+end
+
+--// UI
+local skyPage = pages.render or pages.gui
+section(skyPage, "aurora sky")
+toggleRow(skyPage, "Aurora sky", Config.auroraSky.enabled, function(v)
+    Config.auroraSky.enabled = v
+    if v then
+        applySkyPreset()
+        buildAuroraCurtains()
+        buildStars()
+        buildClouds()
+        buildSunMoon()
+    else
+        clearSky()
+    end
+end)
+cycleRow(skyPage, "Preset", { "Aurora Night", "Dawn", "Dusk", "Deep Space", "Storm" }, Config.auroraSky.preset, function(i)
+    Config.auroraSky.preset = i
+    applySkyPreset()
+end)
+toggleRow(skyPage, "Aurora", Config.auroraSky.aurora, function(v)
+    Config.auroraSky.aurora = v
+    if v then buildAuroraCurtains() else
+        for _, c in ipairs(auroraCurtains) do pcall(function() c.part:Destroy() end) end
+        auroraCurtains = {}
+    end
+end)
+sliderRow(skyPage, "Aurora intensity", 0.2, 3, Config.auroraSky.auroraIntensity, "x", function(v) Config.auroraSky.auroraIntensity = v end)
+sliderRow(skyPage, "Aurora speed", 0.2, 3, Config.auroraSky.auroraSpeed, "x", function(v) Config.auroraSky.auroraSpeed = v end)
+toggleRow(skyPage, "Stars", Config.auroraSky.stars, function(v)
+    Config.auroraSky.stars = v
+    if v then buildStars() else
+        if starEmitter then pcall(function() starEmitter:Destroy() end); starEmitter = nil end
+    end
+end)
+sliderRow(skyPage, "Star density", 0.3, 3, Config.auroraSky.starDensity, "x", function(v) Config.auroraSky.starDensity = v end)
+toggleRow(skyPage, "Shooting stars", Config.auroraSky.shootingStars, function(v) Config.auroraSky.shootingStars = v end)
+toggleRow(skyPage, "Clouds", Config.auroraSky.clouds, function(v)
+    Config.auroraSky.clouds = v
+    if v then buildClouds() else
+        for _, c in ipairs(cloudEmitters) do pcall(function() c:Destroy() end) end
+        cloudEmitters = {}
+    end
+end)
+colorPicker(skyPage, "Cloud color", Config.auroraSky, "cloudColor", function()
+    for _, c in ipairs(cloudEmitters) do pcall(function() c:Destroy() end) end
+    cloudEmitters = {}
+    buildClouds()
+end)
+toggleRow(skyPage, "Sun & moon", Config.auroraSky.sunMoon, function(v)
+    Config.auroraSky.sunMoon = v
+    if v then buildSunMoon() else
+        if sunPart then pcall(function() sunPart:Destroy() end); sunPart = nil end
+        if moonPart then pcall(function() moonPart:Destroy() end); moonPart = nil end
+    end
+end)
+note(skyPage, "Aurora: man rem sac mau xanh/la/tim hong, chuyen dong song. Preset thay doi anh sang/toan bo.", 34)
+
+-- updateExpansion5
+local _origUpdateExpansion5 = updateExpansion
+updateExpansion = function(dt)
+    if _origUpdateExpansion5 then pcall(_origUpdateExpansion5, dt) end
+    updateAurora(dt)
+    updateStars(dt)
+    updateClouds(dt)
+    updateSunMoon(dt)
+    updateShootingStars(dt)
+end
+
+    if Config.auroraSky.enabled then
+        applySkyPreset()
+        buildAuroraCurtains()
+        buildStars()
+        buildClouds()
+        buildSunMoon()
+    end
+    print("Expansion 5 loaded: aurora sky, stars, clouds, sun/moon, shooting stars")
 end
 
 end
