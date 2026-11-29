@@ -9945,7 +9945,6 @@ local function initCosmeticsAndMusic()
     if initExpansion13 then pcall(initExpansion13) end
     if initExpansion14 then pcall(initExpansion14) end
     if initExpansion15 then pcall(initExpansion15) end
-    if initExpansion8 then pcall(initExpansion8) end
     if ui.refreshCosThumbs then
         pcall(ui.refreshCosThumbs)
     end
@@ -11610,7 +11609,7 @@ local function updateGroundFog(dt)
     })
 end
 
-local function applyBloom()
+function applyBloom()
     local b = Lighting:FindFirstChild("BenchBloom")
     if not b then
         b = new("BloomEffect", { Name = "BenchBloom" }, Lighting)
@@ -14819,7 +14818,6 @@ function initExpansion12()
 end
 end
 
-initCosmeticsAndMusic()
 function initExpansion13()
 
 --// ============================================================
@@ -30201,6 +30199,7 @@ end
 
 end
 end
+initCosmeticsAndMusic()
 
 
 
