@@ -64,6 +64,18 @@ If the AURA tab is still empty, delete the old downloaded file and re-copy the r
 - **Saturn orb was floating next to the player.** It is now a true sky body: anchored ~140 studs out at ~60 studs up in camera space, with a white event-horizon disc and wide purple/pink vortex bands.
 - **Mock runtime was too permissive.** `PivotTo` was a no-op and `game` was userdata, so these bugs passed tests. The mock now moves parts on `PivotTo`, and `tests/run_obf.lua` asserts the obf build creates 7+ pages and 50+ buttons.
 
+## Rendered output
+
+Both images below are produced by `studio/` from the committed `bench_ui.lua` — not artwork, not mockups. Regenerate them with the commands in the next section.
+
+**Wide shot** — sky planet, Saturn orb, aurora, rain, aura rings (`docs/renders/wide.png`):
+
+![wide](docs/renders/wide.png)
+
+**Close-up** — R6 test character inside the aura, ground pool, orbiting sparks (`docs/renders/hero.png`):
+
+![hero](docs/renders/hero.png)
+
 ## Mini 3D studio (`studio/`)
 
 A self-contained software renderer used to **see** what `bench_ui.lua` builds outside Roblox. Pure Lua 5.1, no external dependencies, no GPU, no network: it runs `bench_ui.lua` in a Roblox-shaped sandbox, walks the resulting Instance tree, and rasterises it to a PNG.
