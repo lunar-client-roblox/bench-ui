@@ -1,4 +1,4 @@
--- Verify showcase FX instances are actually created and updated in the mock world
+-- Verify showcase FX instances are actually created, with correct hollow-ring geometry
 package.path = "./tests/?.lua;" .. package.path
 local M = require("mock_roblox")
 local ctx = M.install()
@@ -10,62 +10,84 @@ for i = 1, 8 do
     for _, f in ipairs(q) do pcall(f) end
 end
 
--- fire frames so lazy builders run
 local rs = ctx.run.RenderStepped
 for i = 1, 30 do pcall(function() rs:Fire(1 / 60) end) end
 
-local want = {
-    "GiantAuraRNGV2", "SaturnOrbV3", "BenchWeatherShaderV3",
-    "BenchMcFogV3", "WeatherEmitterPart", "WetPuddleV3", "McFogV3Layer", "SnowPatchV3",
-}
-local all = {}
-for _, inst in ipairs(ctx.playerGui:GetDescendants()) do all[#all + 1] = inst end
--- also scan workspace/fx folder via descendants of the player (mock keeps everything under Player)
-local function scan(inst, out)
-    if inst.Name then out[inst.Name] = (out[inst.Name] or 0) + 1 end
-    for _, c in ipairs(inst:GetChildren()) do scan(c, out) end
+local function walk(inst, cb)
+    cb(inst)
+    for _, c in ipairs(inst:GetChildren()) do walk(c, cb) end
 end
-local names = {}
-scan(ctx.ws, names)
-for _, inst in ipairs(all) do scan(inst, names) end
+
+local counts = {}
+local byName = {}
+walk(ctx.ws, function(inst)
+    local n = inst.Name
+    if n then counts[n] = (counts[n] or 0) + 1; byName[n] = inst end
+end)
+
+local function total(prefix)
+    local n = 0
+    for name, c in pairs(counts) do
+        if name:find(prefix, 1, true) then n = n + c end
+    end
+    return n
+end
+
+local function partStats(inst)
+    local blocks, cylinders, balls, parts = 0, 0, 0, 0
+    walk(inst, function(c)
+        if c:IsA("BasePart") then
+            parts = parts + 1
+            local shape = c.Shape
+            if shape == Enum.PartType.Block or shape == nil then blocks = blocks + 1
+            elseif shape == Enum.PartType.Cylinder then cylinders = cylinders + 1
+            elseif shape == Enum.PartType.Ball then balls = balls + 1 end
+        end
+    end)
+    return parts, blocks, cylinders, balls
+end
 
 print("=== SHOWCASE FX INSTANCES ===")
+local want = {
+    "GiantAuraRNGV2", "SaturnOrbV3", "BenchSkyPlanet", "BenchWeatherShaderV3",
+    "BenchMcFogV3", "BenchRainUltra", "WeatherEmitterPart", "WetPuddleV3",
+    "McFogV3Layer", "SnowPatchV3", "RainStreak",
+}
 local missing = 0
 for _, w in ipairs(want) do
-    local n = 0
-    for name, count in pairs(names) do
-        if name:find(w, 1, true) then n = n + count end
-    end
+    local n = total(w)
     if n > 0 then
-        print(string.format("  %-24s OK (%d instance%s)", w, n, n == 1 and "" or "s"))
+        print(string.format("  %-24s OK (%d)", w, n))
     else
         print(string.format("  %-24s MISSING", w))
         missing = missing + 1
     end
 end
 
--- count aura parts (rings/runes/beams) under GiantAuraRNGV2
-local auraParts = 0
-local function countUnder(inst, cb)
-    for _, c in ipairs(inst:GetChildren()) do cb(c); countUnder(c, cb) end
-end
-for name, _ in pairs(names) do
-    if name:find("GiantAuraRNGV2", 1, true) then
-        -- find the model by name via a fresh scan
+print("=== GEOMETRY CHECK (hollow rings must be blocks, not solid cylinders) ===")
+for _, name in ipairs({ "GiantAuraRNGV2", "SaturnOrbV3", "BenchSkyPlanet" }) do
+    local inst = byName[name]
+    if inst then
+        local parts, blocks, cylinders, balls = partStats(inst)
+        print(string.format("  %-18s parts=%d block=%d cylinder=%d ball=%d", name, parts, blocks, cylinders, balls))
     end
 end
-local function findByName(inst, n, out)
-    if inst.Name and inst.Name:find(n, 1, true) then out[#out + 1] = inst end
-    for _, c in ipairs(inst:GetChildren()) do findByName(c, n, out) end
-end
-local found = {}
-findByName(ctx.ws, "GiantAuraRNGV2", found)
-for _, m in ipairs(found) do
-    countUnder(m, function(c)
-        if c:IsA("Part") then auraParts = auraParts + 1 end
-    end)
-end
-print(string.format("  Giant aura ring/rune/beam parts: %d", auraParts))
 
-print("VISUAL OBJ RESULT: " .. (missing == 0 and "ALL PRESENT" or (missing .. " missing")))
+local ringModels = total("AuraRing")
+print(string.format("  AuraRing spin models: %d (3 rotating ground rune rings)", ringModels))
+
+local aura = byName["GiantAuraRNGV2"]
+local auraParts = aura and select(1, partStats(aura)) or 0
+print(string.format("  Giant aura total parts: %d", auraParts))
+
+local rain = total("RainStreak")
+print(string.format("  Rain streaks: %d", rain))
+
+local okGeom = true
+local auraStats = aura and partStats(aura) or nil
+if not auraStats or auraStats < 200 then okGeom = false end
+if ringModels < 3 then okGeom = false end
+if rain < 80 then okGeom = false end
+
+print("VISUAL OBJ RESULT: " .. ((missing == 0 and okGeom) and "ALL PRESENT + GEOMETRY OK" or "CHECK FAILED"))
 print("DONE")

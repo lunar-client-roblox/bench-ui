@@ -10158,6 +10158,7 @@ Config.weather = Config.weather or {
     speed = 1,
     wetGloss = 0.6,
     size = 1,
+    streakCount = 90,
 }
 Config.worldFog = Config.worldFog or {
     enabled = true,
@@ -11046,8 +11047,12 @@ local function updateWeather(dt)
     local pos = cam.CFrame.Position
     weatherPart.CFrame = CFrame.new(pos.X, pos.Y + 25, pos.Z)
     if weatherEmitter then
-        weatherEmitter.Rate = (Config.weather.type == 1 and 200 or 80)
+        local baseRate = (Config.weather.type == 1 and 200 or 80)
             * math.clamp(Config.weather.intensity or 1, 0.1, 5)
+        if _G.BenchRainStreaksActive and Config.weather.type == 1 then
+            baseRate = 0 -- Rain Ultra renders real streaks instead of dots
+        end
+        weatherEmitter.Rate = baseRate
         weatherEmitter.Color = ColorSequence.new(Config.weather.color, Config.weather.color:Lerp(Color3.new(1,1,1), 0.4))
     end
     local wet = (Config.weather.type == 1) and (Config.weather.wetGloss or 0.6) or 0
@@ -11062,6 +11067,12 @@ local function applyWorldFog()
         pcall(function()
             Lighting.FogEnd = 100000
             Lighting.FogStart = 0
+            local atm = Lighting:FindFirstChild("BenchAtmosphere")
+            if atm then
+                atm.Density = 0.3
+                atm.Haze = 0
+                atm.Glare = 0
+            end
         end)
         return
     end
@@ -14243,9 +14254,9 @@ function initExpansion11()
 --// ============================================================
 
 Config.angelWings = Config.angelWings or {
-    enabled = false,
-    color = Color3.fromRGB(255, 245, 220),
-    color2 = Color3.fromRGB(255, 200, 120),
+    enabled = true,
+    color = Color3.fromRGB(255, 205, 240),
+    color2 = Color3.fromRGB(255, 90, 210),
     size = 1,
     flutter = true,
     glow = true,
@@ -14483,7 +14494,7 @@ local function updateAngelAura(dt)
     angelAuraPart.Size = Vector3.new(1.2, 1.2, 1.2) * (Config.angelAura.size or 1)
     if Config.angelAura.pulse then
         local pulse = 1 + math.sin(t * 2) * 0.15
-        angelAuraPart.Size = angelAuraPart.Size * pulse
+        angelAuraPart.Size = Vector3.new(1.2, 1.2, 1.2) * (Config.angelAura.size or 1) * pulse
         angelAuraPart.Transparency = 0.2 + (1 - pulse) * 0.3
     end
     local r = Config.angelAura.size or 1
@@ -30574,12 +30585,14 @@ local PREMIUM_AURAS = {
 local giantAuraModel = nil
 local giantAuraParts = {}
 local giantAuraEmitters = {}
+local giantAuraBaseSizes = {}
 
 local function clearGiantAura()
     if giantAuraModel then pcall(function() giantAuraModel:Destroy() end) end
     giantAuraModel = nil
     giantAuraParts = {}
     giantAuraEmitters = {}
+    giantAuraBaseSizes = {}
 end
 
 local function giantColor()
@@ -30727,6 +30740,11 @@ local function buildGiantAura()
         new("PointLight", { Brightness = (def.glow or 1) * 3, Range = 25 * scale, Color = col }, core)
         new("Highlight", { FillColor = col, OutlineColor = col2, FillTransparency = 0.6, OutlineTransparency = 0.3 }, model)
     end
+
+    -- store immutable base sizes so pulse does not compound over time
+    for _, p in ipairs(giantAuraParts) do
+        if p and p:IsA("BasePart") then giantAuraBaseSizes[p] = p.Size end
+    end
 end
 
 local function updateGiantAura(dt)
@@ -30749,9 +30767,9 @@ local function updateGiantAura(dt)
     for _, p in ipairs(giantAuraParts) do
         if p and p.Parent then
             if Config.giantAura.rainbow then p.Color = col end
-            local s = p.Size
-            if Config.giantAura.pulse and p.Name ~= "GiantCore" then
-                p.Size = Vector3.new(s.X * pulse, s.Y * pulse, s.Z * pulse)
+            local base = giantAuraBaseSizes[p]
+            if Config.giantAura.pulse and base and p.Name ~= "GiantCore" then
+                p.Size = Vector3.new(base.X * pulse, base.Y * pulse, base.Z * pulse)
             end
         end
     end
@@ -31557,16 +31575,16 @@ local PREMIUM_AURAS_V2 = {
 
 Config.giantAuraV2 = Config.giantAuraV2 or {
     enabled = true, selected = 1, size = 1, spin = 45,
-    rainbow = false, color = Color3.fromRGB(190, 90, 255),
+    rainbow = false, color = Color3.fromRGB(255, 80, 220),
     rings = true, halos = true, groundRunes = true, beams = true,
     spikes = true, particles = true, glow = true, pulse = true,
     haloHeight = 3.4, groundRadius = 6, opacity = 0.3,
-    ringCount = 6, haloCount = 4, beamCount = 16,
+    ringCount = 5, haloCount = 3, beamCount = 14,
 }
 Config.saturnOrbV3 = Config.saturnOrbV3 or {
     enabled = true, color = Color3.fromRGB(120, 200, 255),
-    color2 = Color3.fromRGB(255, 255, 255), size = 1,
-    spin = 70, tilt = 28, particles = true, glow = true,
+    color2 = Color3.fromRGB(255, 255, 255), size = 0.7,
+    spin = 70, tilt = 26, particles = true, glow = true,
     ringLayers = 8, coreBrightness = 6,
 }
 Config.weatherShaderV3 = Config.weatherShaderV3 or {
@@ -31575,9 +31593,14 @@ Config.weatherShaderV3 = Config.weatherShaderV3 or {
     puddleCount = 20, reflectIntensity = 1.2,
 }
 Config.mcFogV3 = Config.mcFogV3 or {
-    enabled = true, color = Color3.fromRGB(130, 150, 190),
-    density = 0.55, start = 8, height = 10, haze = 0.7,
+    enabled = true, color = Color3.fromRGB(225, 232, 242),
+    density = 0.35, start = 8, height = 12, haze = 0.75,
     animate = true, flowSpeed = 1.2, layers = 4,
+}
+Config.skyPlanet = Config.skyPlanet or {
+    enabled = true, color = Color3.fromRGB(170, 90, 255),
+    color2 = Color3.fromRGB(255, 150, 230), size = 3.6,
+    distance = 80, height = 42, tilt = 26,
 }
 
 local PREMIUM_AURAS_V2 = {
@@ -32034,16 +32057,93 @@ local PREMIUM_AURAS_V2 = {
     },
 }
 
---// ---------- GIANT AURA V2 (video style: concentric rings + umbrella halo + ground runes) ----------
+--// ---------- TRUE HOLLOW RING HELPERS (segmented rings, NOT solid cylinder discs) ----------
+local function ringSegments(parent, parts, baseCF, radius, segCount, thickness, color, transparency, material, waveAmp, waveFreq, phase, flicker)
+    if radius <= 0 or segCount < 6 then return end
+    local segLen = (2 * math.pi * radius / segCount) * 1.35
+    for i = 1, segCount do
+        local a = (i - 1) * 2 * math.pi / segCount
+        local y = 0
+        if waveAmp and waveAmp ~= 0 then
+            y = math.sin(a * (waveFreq or 3) + (phase or 0)) * waveAmp
+        end
+        local pos = Vector3.new(math.cos(a) * radius, y, math.sin(a) * radius)
+        local cf = baseCF * CFrame.new(pos) * CFrame.Angles(0, -a, 0)
+        local tr = transparency
+        if flicker and flicker ~= 0 then
+            tr = transparency + (i % 3) * flicker
+        end
+        local p = fxPart(parent, Vector3.new(thickness, thickness, segLen), cf,
+            color, tr, material or Enum.Material.Neon, Enum.PartType.Block)
+        if parts then parts[#parts + 1] = p end
+    end
+end
+
+local function ringRuneMarks(parent, parts, baseCF, radius, count, size, color, transparency)
+    for i = 1, count do
+        local a = (i - 1) * 2 * math.pi / count
+        local pos = Vector3.new(math.cos(a) * radius, 0, math.sin(a) * radius)
+        local cf = baseCF * CFrame.new(pos) * CFrame.Angles(0, -a, 0)
+        local tickMark = fxPart(parent, Vector3.new(size * 2.6, size * 0.8, size * 0.8), cf,
+            color, transparency, Enum.Material.Neon, Enum.PartType.Block)
+        parts[#parts + 1] = tickMark
+        local dot = fxPart(parent, Vector3.new(size * 0.95, size * 0.95, size * 0.95),
+            cf * CFrame.new(0, size * 1.15, 0), color, transparency + 0.05,
+            Enum.Material.Neon, Enum.PartType.Ball)
+        parts[#parts + 1] = dot
+    end
+end
+
+local function buildUmbrellaHalo(parent, parts, apexY, radius, col, col2, opacity, segs)
+    local rimY = apexY - radius * 0.34
+    ringSegments(parent, parts, CFrame.new(0, rimY, 0), radius, segs or 28, 0.10, col2, opacity + 0.05)
+    local ribs = 12
+    for i = 1, ribs do
+        local a = (i - 1) * 2 * math.pi / ribs
+        local apex = Vector3.new(0, apexY, 0)
+        local rim = Vector3.new(math.cos(a) * radius, rimY, math.sin(a) * radius)
+        local mid = (apex + rim) * 0.5
+        local len = (rim - apex).Magnitude
+        local cf = CFrame.lookAt(mid, rim)
+        local p = fxPart(parent, Vector3.new(0.075, 0.075, len), cf, col, opacity,
+            Enum.Material.Neon, Enum.PartType.Block)
+        parts[#parts + 1] = p
+    end
+    local coneSegs = 16
+    local drop = apexY - rimY
+    local slant = math.sqrt(radius * radius + drop * drop)
+    local segW = (2 * math.pi * radius / coneSegs) * 1.2
+    for i = 1, coneSegs do
+        local a = (i - 1) * 2 * math.pi / coneSegs
+        local apex = Vector3.new(0, apexY, 0)
+        local rim = Vector3.new(math.cos(a) * radius, rimY, math.sin(a) * radius)
+        local mid = (apex + rim) * 0.5
+        local cf = CFrame.lookAt(mid, rim)
+        local p = fxPart(parent, Vector3.new(segW, 0.035, slant), cf, col, 0.76,
+            Enum.Material.Neon, Enum.PartType.Block)
+        parts[#parts + 1] = p
+    end
+    ringSegments(parent, parts, CFrame.new(0, apexY - radius * 0.08, 0), radius * 0.5, 18, 0.06, col, opacity + 0.16)
+end
+
+--// ---------- GIANT AURA V2 (video style: hollow concentric rings + umbrella halo + ground runes) ----------
 local giantAuraV2Model = nil
 local giantAuraV2Parts = {}
 local giantAuraV2Emitters = {}
+local giantAuraV2Rings = {}
+local giantAuraV2Orbits = {}
+local giantAuraV2BaseSizes = {}
+local giantAuraV2LastCF = nil
 
 local function clearGiantAuraV2()
     if giantAuraV2Model then pcall(function() giantAuraV2Model:Destroy() end) end
     giantAuraV2Model = nil
     giantAuraV2Parts = {}
     giantAuraV2Emitters = {}
+    giantAuraV2Rings = {}
+    giantAuraV2Orbits = {}
+    giantAuraV2BaseSizes = {}
+    giantAuraV2LastCF = nil
 end
 
 local function giantAuraV2Color()
@@ -32053,13 +32153,21 @@ local function giantAuraV2Color()
     return Config.giantAuraV2.color
 end
 
-local function giantAuraV2Cylinder(model, radius, thickness, y, rotY, rotX, zRot, col, trans)
-    local p = fxPart(model,
-        Vector3.new(thickness, radius * 2, radius * 2),
-        CFrame.new(0, y, 0) * CFrame.Angles(rotX or 0, rotY or 0, math.rad(90) + (zRot or 0)),
-        col, trans, Enum.Material.Neon, Enum.PartType.Cylinder)
-    giantAuraV2Parts[#giantAuraV2Parts + 1] = p
-    return p
+local function makeSpinRing(parent, y, radius, segCount, thickness, color, transparency, runeCount, runeSize, runeColor, speed)
+    local rm = new("Model", { Name = "AuraRing" }, parent)
+    local anchor = fxPart(rm, Vector3.new(0.02, 0.02, 0.02), CFrame.new(0, y, 0), color, 1,
+        Enum.Material.SmoothPlastic, Enum.PartType.Block)
+    rm.PrimaryPart = anchor
+    local rparts = {}
+    ringSegments(rm, rparts, CFrame.new(0, y, 0), radius, segCount, thickness, color, transparency)
+    if runeCount and runeCount > 0 then
+        ringRuneMarks(rm, rparts, CFrame.new(0, y, 0), radius, runeCount, runeSize or 0.2,
+            runeColor or color, transparency + 0.05)
+    end
+    if speed and speed ~= 0 then
+        giantAuraV2Rings[#giantAuraV2Rings + 1] = { model = rm, y = y, speed = speed }
+    end
+    return rm
 end
 
 local function buildGiantAuraV2()
@@ -32077,96 +32185,123 @@ local function buildGiantAuraV2()
     local col2 = def.color2
     local accent = def.accent
     local opacity = Config.giantAuraV2.opacity or 0.3
+    local baseY = -2.9
+    local groundR = (Config.giantAuraV2.groundRadius or 6) * scale
+    local haloY = (Config.giantAuraV2.haloHeight or 3.4) * scale
 
-    -- core glow ball
-    local core = fxPart(model, Vector3.new(1.2, 1.2, 1.2) * scale,
-        CFrame.new(0, 0, 0), col, 0.05, Enum.Material.Neon, Enum.PartType.Ball)
+    -- core + white heart
+    local core = fxPart(model, Vector3.new(1.1, 1.1, 1.1) * scale, CFrame.new(0, 0, 0),
+        col, 0.05, Enum.Material.Neon, Enum.PartType.Ball)
     giantAuraV2Parts[#giantAuraV2Parts + 1] = core
-    fxPart(model, Vector3.new(0.7, 0.7, 0.7) * scale,
-        CFrame.new(0, 0, 0), Color3.new(1, 1, 1), 0, Enum.Material.Neon, Enum.PartType.Ball)
+    fxPart(model, Vector3.new(0.6, 0.6, 0.6) * scale, CFrame.new(0, 0, 0),
+        Color3.new(1, 1, 1), 0, Enum.Material.Neon, Enum.PartType.Ball)
 
-    -- concentric rotating rings (video style)
-    if Config.giantAuraV2.rings then
-        local ringCount = Config.giantAuraV2.ringCount or 6
-        for i = 1, ringCount do
-            local r = (2.5 + i * 1.1) * scale
-            local y = (i - ringCount/2) * 0.55 * scale
-            local trans = opacity + i * 0.035
-            local ringCol = (i % 2 == 0) and col or col2
-            giantAuraV2Cylinder(model, r, 0.07 * scale, y, i * 1.0, 0, 0, ringCol, trans)
-            -- secondary tilted ring for depth
-            giantAuraV2Cylinder(model, r * 0.88, 0.045 * scale, y + 0.15 * scale, -i * 0.75, math.rad(20 + i * 5), 0, accent, trans + 0.12)
-        end
-    end
+    -- soft ground glow disc (translucent, flat)
+    fxPart(model, Vector3.new(0.05, groundR * 2.3, groundR * 2.3),
+        CFrame.new(0, baseY, 0) * CFrame.Angles(0, 0, math.rad(90)),
+        col, 0.84, Enum.Material.Neon, Enum.PartType.Cylinder)
 
-    -- umbrella halo disk above head (video style)
-    if Config.giantAuraV2.halos then
-        local haloCount = Config.giantAuraV2.haloCount or 4
-        for i = 1, haloCount do
-            local r = (3 + i * 1.0) * scale
-            local y = (Config.giantAuraV2.haloHeight or 3.4) * scale + i * 0.25 * scale
-            giantAuraV2Cylinder(model, r, 0.055 * scale, y, i * 1.25, 0, 0, col2, opacity + 0.1)
-            giantAuraV2Cylinder(model, r * 0.72, 0.035 * scale, y + 0.2 * scale, -i * 1.1, math.rad(14 + i * 3), 0, accent, opacity + 0.22)
-        end
-        -- halo dome
-        local dome = fxPart(model, Vector3.new(3.6, 0.4, 3.6) * scale,
-            CFrame.new(0, (Config.giantAuraV2.haloHeight or 3.4) * scale, 0),
-            col, 0.5, Enum.Material.Neon, Enum.PartType.Ball)
-        giantAuraV2Parts[#giantAuraV2Parts + 1] = dome
-    end
+    -- central light pillar
+    local pillarH = 14 * scale
+    fxPart(model, Vector3.new(pillarH, 0.5 * scale, 0.5 * scale),
+        CFrame.new(0, baseY + pillarH * 0.5, 0) * CFrame.Angles(0, 0, math.rad(90)),
+        col, 0.87, Enum.Material.Neon, Enum.PartType.Cylinder)
 
-    -- ground runes (energy circles on floor)
+    -- ground rune rings (hollow, rotate at different speeds)
     if Config.giantAuraV2.groundRunes then
-        local runeCount = 2
-        for i = 1, runeCount do
-            local r = (Config.giantAuraV2.groundRadius or 6) * scale + i * 1.4
-            giantAuraV2Cylinder(model, r, 0.055 * scale, -2.9, i * 0.9, 0, 0, col2, opacity + 0.18)
-            -- rune spikes around circle
-            for j = 1, 10 do
-                local a = (j - 1) * math.pi / 5 + i * 0.4
-                local dir = Vector3.new(math.cos(a), 0, math.sin(a))
-                local len = 0.7 * scale
-                local p = fxPart(model, Vector3.new(0.07, 0.07, len) * scale,
-                    CFrame.lookAt(dir * r, dir * r + dir), accent, opacity + 0.08,
-                    Enum.Material.Neon, Enum.PartType.Block)
-                giantAuraV2Parts[#giantAuraV2Parts + 1] = p
-            end
+        local radii = { groundR, groundR * 1.3, groundR * 1.66 }
+        local segs = { 24, 28, 32 }
+        local speeds = { 0.55, -0.38, 0.27 }
+        for i = 1, 3 do
+            makeSpinRing(model, baseY, radii[i], segs[i], 0.085 * scale,
+                (i % 2 == 0) and col2 or col, opacity + 0.14,
+                6 + i * 2, 0.22 * scale, accent, speeds[i])
         end
     end
 
-    -- energy beams radiating outward
+    -- mid-air hollow rings (baked tilt, static)
+    if Config.giantAuraV2.rings then
+        local ringCount = Config.giantAuraV2.ringCount or 5
+        for i = 1, ringCount do
+            local r = (2.2 + i * 0.72) * scale
+            local y = (i - ringCount / 2) * 0.55 * scale + 0.6
+            local tiltX = math.rad(8 + (i % 4) * 9)
+            local tiltZ = math.rad(-6 + (i % 3) * 7)
+            local baseCF = CFrame.new(0, y, 0) * CFrame.Angles(tiltX, 0, tiltZ)
+            local rparts = {}
+            ringSegments(model, rparts, baseCF, r, 20, 0.07 * scale,
+                (i % 2 == 0) and col or col2, opacity + i * 0.03)
+            for _, p in ipairs(rparts) do giantAuraV2Parts[#giantAuraV2Parts + 1] = p end
+        end
+    end
+
+    -- halo rings + umbrella dome above head
+    if Config.giantAuraV2.halos then
+        local haloCount = Config.giantAuraV2.haloCount or 3
+        for i = 1, haloCount do
+            local r = (2.4 + i * 0.8) * scale
+            local y = haloY + i * 0.26 * scale
+            makeSpinRing(model, y, r, 20, 0.06 * scale,
+                (i % 2 == 0) and col2 or col, opacity + 0.1, 0, 0, accent, 0)
+        end
+        buildUmbrellaHalo(model, giantAuraV2Parts,
+            haloY + haloCount * 0.26 * scale + 0.85 * scale, 2.7 * scale,
+            col, col2, opacity, 28)
+    end
+
+    -- vertical beams around the character
     if Config.giantAuraV2.beams then
-        local beamCount = Config.giantAuraV2.beamCount or 16
+        local beamCount = Config.giantAuraV2.beamCount or 14
+        if beamCount > 28 then beamCount = 28 end
         for i = 1, beamCount do
-            local a = (i - 1) * math.pi * 2 / beamCount
-            local dir = Vector3.new(math.cos(a), 0.28, math.sin(a))
-            local len = (3.2 + (i % 4) * 0.7) * scale
-            local mid = dir * (len * 0.5)
-            local p = fxPart(model, Vector3.new(0.09, 0.09, len) * scale,
-                CFrame.lookAt(mid, mid + dir), col2, opacity, Enum.Material.Neon, Enum.PartType.Block)
+            local a = (i - 1) * 2 * math.pi / beamCount
+            local r = groundR * (0.9 + (i % 3) * 0.07)
+            local h = (6 + (i % 4) * 1.6) * scale
+            local bx = math.cos(a) * r
+            local bz = math.sin(a) * r
+            local p = fxPart(model, Vector3.new(0.08 * scale, h, 0.08 * scale),
+                CFrame.new(bx, baseY + h * 0.5, bz), (i % 3 == 0) and accent or col2,
+                opacity + 0.2, Enum.Material.Neon, Enum.PartType.Block)
             giantAuraV2Parts[#giantAuraV2Parts + 1] = p
-            local tip = fxPart(model, Vector3.new(0.22, 0.22, 0.22) * scale,
-                CFrame.new(dir * len), accent, 0.04, Enum.Material.Neon, Enum.PartType.Ball)
+            local tip = fxPart(model, Vector3.new(0.2, 0.2, 0.2) * scale,
+                CFrame.new(bx, baseY + h, bz), Color3.new(1, 1, 1), 0.05,
+                Enum.Material.Neon, Enum.PartType.Ball)
             giantAuraV2Parts[#giantAuraV2Parts + 1] = tip
         end
     end
 
-    -- spikes
+    -- crystal spikes leaning outward
     if Config.giantAuraV2.spikes then
-        for i = 1, (def.spikes or 18) do
-            local a = (i - 1) * math.pi * 2 / math.max(def.spikes or 18, 1)
-            local up = (i % 2 == 0) and 0.6 or -0.45
-            local dir = Vector3.new(math.cos(a), up, math.sin(a)).Unit
-            local len = (1.6 + (i % 5) * 0.35) * scale
-            local mid = dir * (len * 0.5)
-            local p = fxPart(model, Vector3.new(0.11, 0.11, len) * scale,
-                CFrame.lookAt(mid, mid + dir), (i % 3 == 0) and accent or col2, opacity + 0.08,
+        local spikeCount = def.spikes or 18
+        if spikeCount > 20 then spikeCount = 20 end
+        for i = 1, spikeCount do
+            local a = (i - 1) * 2 * math.pi / spikeCount
+            local r = (1.5 + (i % 4) * 0.32) * scale
+            local h = (1.7 + (i % 5) * 0.4) * scale
+            local px = math.cos(a) * r
+            local pz = math.sin(a) * r
+            local lean = CFrame.fromAxisAngle(Vector3.new(-math.sin(a), 0, math.cos(a)), math.rad(14))
+            local p = fxPart(model, Vector3.new(0.10 * scale, h, 0.10 * scale),
+                CFrame.new(px, baseY + h * 0.5 + 0.35, pz) * lean,
+                (i % 3 == 0) and accent or col2, opacity + 0.08,
                 Enum.Material.Neon, Enum.PartType.Block)
             giantAuraV2Parts[#giantAuraV2Parts + 1] = p
         end
     end
 
-    -- floating particles
+    -- orbiting sparks
+    for i = 1, 12 do
+        local r = (2.0 + (i % 4) * 0.55) * scale
+        local y = ((i % 5) - 2) * 0.45 * scale
+        local p = fxPart(model, Vector3.new(0.16, 0.16, 0.16) * scale,
+            CFrame.new(r, y, 0), accent, 0.05, Enum.Material.Neon, Enum.PartType.Ball)
+        giantAuraV2Orbits[#giantAuraV2Orbits + 1] = {
+            part = p, radius = r, y = y,
+            speed = 0.6 + (i % 3) * 0.28, phase = i * 0.5,
+        }
+    end
+
+    -- particles
     if Config.giantAuraV2.particles then
         local em = new("ParticleEmitter", {
             Name = "GiantAuraV2Particles",
@@ -32192,8 +32327,12 @@ local function buildGiantAuraV2()
     end
 
     if Config.giantAuraV2.glow then
-        new("PointLight", { Brightness = (def.glow or 1) * 3.5, Range = 30 * scale, Color = col }, core)
-        new("Highlight", { FillColor = col, OutlineColor = col2, FillTransparency = 0.55, OutlineTransparency = 0.25 }, model)
+        new("PointLight", { Brightness = (def.glow or 1) * 3.5, Range = 34 * scale, Color = col }, core)
+        new("Highlight", { FillColor = col, OutlineColor = col2, FillTransparency = 0.55, OutlineTransparency = 0.2 }, model)
+    end
+
+    for _, p in ipairs(giantAuraV2Parts) do
+        if p and p:IsA("BasePart") then giantAuraV2BaseSizes[p] = p.Size end
     end
 end
 
@@ -32208,19 +32347,46 @@ local function updateGiantAuraV2(dt)
     local root = char and char:FindFirstChild("HumanoidRootPart")
     if not root then return end
     local t = tick()
-    local col = giantAuraV2Color()
     local def = PREMIUM_AURAS_V2[Config.giantAuraV2.selected or 1] or PREMIUM_AURAS_V2[1]
-    local scale = def and ((def.size or 1) * (Config.giantAuraV2.size or 1)) or 1
-    local spin = math.rad(Config.giantAuraV2.spin or 45) * dt
-    local pulse = Config.giantAuraV2.pulse and (1 + math.sin(t * (def and def.pulse or 1.6) * 2) * 0.05) or 1
-    giantAuraV2Model:PivotTo(root.CFrame * CFrame.Angles(0, t * spin, 0))
+    local col = giantAuraV2Color()
+    local pulse = 1
+    if Config.giantAuraV2.pulse then
+        pulse = 1 + math.sin(t * (def and def.pulse or 1.6) * 2) * 0.06
+    end
+    local last = giantAuraV2LastCF
+    local moved = true
+    if last then
+        local dp = (root.CFrame.Position - last.Position).Magnitude
+        local dl = (root.CFrame.LookVector - last.LookVector).Magnitude
+        if dp < 0.002 and dl < 0.002 then moved = false end
+    end
+    if moved then
+        giantAuraV2Model:PivotTo(root.CFrame)
+        giantAuraV2LastCF = root.CFrame
+    end
+    for _, ring in ipairs(giantAuraV2Rings) do
+        if ring.model and ring.model.Parent then
+            ring.model:PivotTo(root.CFrame * CFrame.new(0, ring.y, 0) * CFrame.Angles(0, t * ring.speed, 0))
+        end
+    end
     for _, p in ipairs(giantAuraV2Parts) do
         if p and p.Parent then
             if Config.giantAuraV2.rainbow then p.Color = col end
-            local s = p.Size
-            if Config.giantAuraV2.pulse then
-                p.Size = Vector3.new(s.X * pulse, s.Y * pulse, s.Z * pulse)
+            local base = giantAuraV2BaseSizes[p]
+            if base and Config.giantAuraV2.pulse then
+                p.Size = Vector3.new(base.X * pulse, base.Y * pulse, base.Z * pulse)
             end
+        end
+    end
+    for _, orbit in ipairs(giantAuraV2Orbits) do
+        local p = orbit.part
+        if p and p.Parent then
+            local a = t * orbit.speed + orbit.phase
+            p.CFrame = root.CFrame * CFrame.new(
+                math.cos(a) * orbit.radius,
+                orbit.y + math.sin(t * 1.3 + orbit.phase) * 0.25,
+                math.sin(a) * orbit.radius)
+            if Config.giantAuraV2.rainbow then p.Color = col end
         end
     end
     for _, em in ipairs(giantAuraV2Emitters) do
@@ -32228,55 +32394,64 @@ local function updateGiantAuraV2(dt)
     end
 end
 
---// ---------- SATURN ORB V3 (video style: tilted multi-layer orb) ----------
+--// ---------- SATURN ORB V3 (video style: glowing planet + true hollow ring bands) ----------
 local saturnOrbV3Model = nil
 local saturnV3Parts = {}
+local saturnOrbV3LastCF = nil
 
 local function clearSaturnOrbV3()
     if saturnOrbV3Model then pcall(function() saturnOrbV3Model:Destroy() end) end
     saturnOrbV3Model = nil
     saturnV3Parts = {}
+    saturnOrbV3LastCF = nil
 end
 
 local function buildSaturnOrbV3()
     clearSaturnOrbV3()
     if not Config.saturnOrbV3.enabled then return end
-    local char = LocalPlayer.Character
-    local root = char and char:FindFirstChild("HumanoidRootPart")
-    if not root then return end
     local model = new("Model", { Name = "SaturnOrbV3" }, fxFolder)
     saturnOrbV3Model = model
     local col = Config.saturnOrbV3.color
     local col2 = Config.saturnOrbV3.color2
     local s = Config.saturnOrbV3.size or 1
-    local tilt = math.rad(Config.saturnOrbV3.tilt or 28)
+    local tilt = math.rad(Config.saturnOrbV3.tilt or 26)
 
-    -- bright core
-    local core = fxPart(model, Vector3.new(1.4, 1.4, 1.4) * s, CFrame.new(0, 0, 0),
-        col, 0.01, Enum.Material.Neon, Enum.PartType.Ball)
+    -- bright white heart + layered glow (video: white core inside the vortex)
+    local core = fxPart(model, Vector3.new(3.0, 3.0, 3.0) * s, CFrame.new(0, 0, 0),
+        Color3.new(1, 1, 1), 0.02, Enum.Material.Neon, Enum.PartType.Ball)
     saturnV3Parts[#saturnV3Parts + 1] = core
-    local inner = fxPart(model, Vector3.new(0.9, 0.9, 0.9) * s, CFrame.new(0, 0, 0),
-        Color3.new(1, 1, 1), 0, Enum.Material.Neon, Enum.PartType.Ball)
-    saturnV3Parts[#saturnV3Parts + 1] = inner
+    fxPart(model, Vector3.new(4.3, 4.3, 4.3) * s, CFrame.new(0, 0, 0),
+        col:Lerp(Color3.new(1, 1, 1), 0.55), 0.62, Enum.Material.Neon, Enum.PartType.Ball)
+    fxPart(model, Vector3.new(5.9, 5.9, 5.9) * s, CFrame.new(0, 0, 0),
+        col, 0.9, Enum.Material.Neon, Enum.PartType.Ball)
 
-    -- tilted Saturn rings (multiple layered discs)
-    local ringLayers = Config.saturnOrbV3.ringLayers or 8
-    for i = 1, ringLayers do
-        local r = (2.4 + i * 0.62) * s
-        local trans = 0.15 + i * 0.075
-        local ring = fxPart(model, Vector3.new(0.045, r * 2, r * 2) * s,
-            CFrame.new(0, 0, 0) * CFrame.Angles(tilt, i * 0.72, math.rad(90)),
-            (i % 3 == 0) and col2 or col, trans, Enum.Material.Neon, Enum.PartType.Cylinder)
-        saturnV3Parts[#saturnV3Parts + 1] = ring
+    -- thin swirled bands hugging the core (true hollow rings, ~2.1x core diameter)
+    local baseCF = CFrame.new(0, 0, 0) * CFrame.Angles(tilt, 0, math.rad(9))
+    local bandDefs = {
+        { r = 1.95, segs = 32, t = 0.10, tr = 0.16, ph = 0.0 },
+        { r = 2.20, segs = 34, t = 0.07, tr = 0.26, ph = 1.1 },
+        { r = 2.45, segs = 36, t = 0.12, tr = 0.34, ph = 2.2 },
+        { r = 2.70, segs = 36, t = 0.06, tr = 0.44, ph = 0.6 },
+        { r = 2.95, segs = 38, t = 0.09, tr = 0.52, ph = 1.7 },
+        { r = 3.20, segs = 40, t = 0.05, tr = 0.62, ph = 2.8 },
+    }
+    for i = 1, #bandDefs do
+        local b = bandDefs[i]
+        local c = col2:Lerp(col, (i - 1) / math.max(#bandDefs - 1, 1))
+        ringSegments(model, saturnV3Parts, baseCF, b.r * s, b.segs, b.t * s, c, b.tr,
+            Enum.Material.Neon, b.r * 0.055 * s, 2.4, b.ph, 0.035)
     end
+    ringSegments(model, saturnV3Parts, baseCF, 3.6 * s, 40, 0.04 * s,
+        col2:Lerp(col, 0.8), 0.8, Enum.Material.Neon, 0.10 * s, 2.0, 0.4, 0)
 
-    -- orbiting sparks
-    for i = 1, 12 do
-        local a = (i - 1) * math.pi / 6
-        local dir = Vector3.new(math.cos(a), 0.22, math.sin(a))
-        local len = 3.6 * s
-        local p = fxPart(model, Vector3.new(0.11, 0.11, 0.11) * s,
-            CFrame.new(dir * len), col2, 0.04, Enum.Material.Neon, Enum.PartType.Ball)
+    -- bright sparks riding the bands
+    for i = 1, 14 do
+        local a = (i - 1) * 2 * math.pi / 14 + i * 0.18
+        local r = (2.0 + (i % 5) * 0.32) * s
+        local p = fxPart(model, Vector3.new(0.16, 0.16, 0.16) * s,
+            baseCF * CFrame.new(math.cos(a) * r, math.sin(a * 2.4) * 0.08 * s, math.sin(a) * r),
+            (i % 2 == 0) and Color3.new(1, 1, 1) or col2, 0.02,
+            Enum.Material.Neon, Enum.PartType.Ball)
         saturnV3Parts[#saturnV3Parts + 1] = p
     end
 
@@ -32292,8 +32467,8 @@ local function buildSaturnOrbV3()
         }, core)
     end
     if Config.saturnOrbV3.glow then
-        new("PointLight", { Brightness = Config.saturnOrbV3.coreBrightness or 6, Range = 24 * s, Color = col }, core)
-        new("Highlight", { FillColor = col, OutlineColor = col2, FillTransparency = 0.45, OutlineTransparency = 0.15 }, model)
+        new("PointLight", { Brightness = Config.saturnOrbV3.coreBrightness or 6, Range = 42 * s, Color = col }, core)
+        new("Highlight", { FillColor = col, OutlineColor = col2, FillTransparency = 0.4, OutlineTransparency = 0.12 }, model)
     end
 end
 
@@ -32304,12 +32479,121 @@ local function updateSaturnOrbV3(dt)
     local char = LocalPlayer.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
     if not root then return end
-    local t = tick()
-    saturnOrbV3Model:PivotTo(root.CFrame * CFrame.new(0, 4.8 * (Config.saturnOrbV3.size or 1), 0)
-        * CFrame.Angles(0, t * math.rad(Config.saturnOrbV3.spin or 70), 0))
+    local s = Config.saturnOrbV3.size or 1
+    local target = root.CFrame * CFrame.new(0, 3.2, -4.2)
+    local last = saturnOrbV3LastCF
+    local moved = true
+    if last then
+        local dp = (target.Position - last.Position).Magnitude
+        local dl = (target.LookVector - last.LookVector).Magnitude
+        if dp < 0.002 and dl < 0.002 then moved = false end
+    end
+    if moved then
+        saturnOrbV3Model:PivotTo(target * CFrame.Angles(0, tick() * math.rad(Config.saturnOrbV3.spin or 70), 0))
+        saturnOrbV3LastCF = target
+    end
 end
 
---// ---------- WEATHER SHADER V3 (wet gloss rain + snow accumulation) ----------
+--// ---------- SKY PLANET (video 1: giant white-core vortex / ringed planet) ----------
+local skyPlanetModel = nil
+local skyPlanetParts = {}
+local skyPlanetLastCam = nil
+
+local function clearSkyPlanet()
+    if skyPlanetModel then pcall(function() skyPlanetModel:Destroy() end) end
+    skyPlanetModel = nil
+    skyPlanetParts = {}
+    skyPlanetLastCam = nil
+end
+
+local function buildSkyPlanet()
+    clearSkyPlanet()
+    if not Config.skyPlanet.enabled then return end
+    local model = new("Model", { Name = "BenchSkyPlanet" }, fxFolder)
+    skyPlanetModel = model
+    local col = Config.skyPlanet.color
+    local col2 = Config.skyPlanet.color2
+    local s = Config.skyPlanet.size or 3.6
+    local tilt = math.rad(Config.skyPlanet.tilt or 26)
+
+    -- flat white event-horizon disc (reads as an ellipse at an angle, like the video)
+    local baseCF = CFrame.new(0, 0, 0) * CFrame.Angles(tilt, 0, math.rad(12))
+    local discCF = baseCF * CFrame.Angles(0, 0, math.rad(90))
+    local core = fxPart(model, Vector3.new(0.28 * s, 5.2 * s, 5.2 * s), discCF,
+        Color3.new(1, 1, 1), 0.01, Enum.Material.Neon, Enum.PartType.Cylinder)
+    skyPlanetParts[#skyPlanetParts + 1] = core
+    fxPart(model, Vector3.new(5.6, 5.6, 5.6) * s, CFrame.new(0, 0, 0),
+        Color3.new(1, 1, 1), 0.86, Enum.Material.Neon, Enum.PartType.Ball)
+    fxPart(model, Vector3.new(10.5, 10.5, 10.5) * s, CFrame.new(0, 0, 0),
+        col, 0.945, Enum.Material.Neon, Enum.PartType.Ball)
+
+    local bandDefs = {
+        { r = 3.05, segs = 40, t = 0.10, tr = 0.30, ph = 0.0 },
+        { r = 3.40, segs = 42, t = 0.16, tr = 0.38, ph = 0.9 },
+        { r = 3.75, segs = 44, t = 0.08, tr = 0.46, ph = 1.8 },
+        { r = 4.10, segs = 46, t = 0.14, tr = 0.52, ph = 2.7 },
+        { r = 4.45, segs = 46, t = 0.06, tr = 0.58, ph = 0.5 },
+        { r = 4.80, segs = 48, t = 0.12, tr = 0.64, ph = 1.4 },
+        { r = 5.15, segs = 50, t = 0.05, tr = 0.70, ph = 2.3 },
+        { r = 5.50, segs = 52, t = 0.09, tr = 0.76, ph = 3.2 },
+    }
+    for i = 1, #bandDefs do
+        local b = bandDefs[i]
+        local c = col2:Lerp(col, (i - 1) / math.max(#bandDefs - 1, 1))
+        ringSegments(model, skyPlanetParts, baseCF, b.r * s, b.segs, b.t * s, c, b.tr,
+            Enum.Material.Neon, b.r * 0.05 * s, 2.2, b.ph, 0.04)
+    end
+
+    -- two bright spiral arms (the vortex swirl in the video)
+    for arm = 1, 2 do
+        for i = 1, 20 do
+            local f = (i - 1) / 19
+            local r = (3.0 + f * 3.0) * s
+            local a = f * 4.6 + (arm - 1) * math.pi
+            local p = fxPart(model, Vector3.new(0.10, 0.10, 0.10) * s,
+                baseCF * CFrame.new(math.cos(a) * r, math.sin(a * 1.6) * 0.18 * s, math.sin(a) * r),
+                Color3.new(1, 1, 1), 0.06 + f * 0.5, Enum.Material.Neon, Enum.PartType.Ball)
+            skyPlanetParts[#skyPlanetParts + 1] = p
+        end
+    end
+
+    -- distant sparkles
+    for i = 1, 24 do
+        local a = (i - 1) * 2 * math.pi / 24 + i * 0.31
+        local r = (3.2 + (i % 7) * 0.42) * s
+        local p = fxPart(model, Vector3.new(0.12, 0.12, 0.12) * s,
+            baseCF * CFrame.new(math.cos(a) * r, math.sin(a * 2.1) * 0.2 * s, math.sin(a) * r),
+            (i % 3 == 0) and Color3.new(1, 1, 1) or col2, 0.1,
+            Enum.Material.Neon, Enum.PartType.Ball)
+        skyPlanetParts[#skyPlanetParts + 1] = p
+    end
+
+    new("Highlight", { FillColor = col, OutlineColor = col2, FillTransparency = 0.5, OutlineTransparency = 0.2 }, model)
+end
+
+local function updateSkyPlanet(dt)
+    if not Config.skyPlanet.enabled then clearSkyPlanet(); return end
+    if not skyPlanetModel then buildSkyPlanet() end
+    if not skyPlanetModel then return end
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    local dist = Config.skyPlanet.distance or 80
+    local height = Config.skyPlanet.height or 42
+    local target = cam.CFrame * CFrame.new(0, height, -dist)
+    local last = skyPlanetLastCam
+    local moved = true
+    if last then
+        local dp = (target.Position - last.Position).Magnitude
+        local dl = (target.LookVector - last.LookVector).Magnitude
+        if dp < 0.8 and dl < 0.01 then moved = false end
+    end
+    if moved then
+        skyPlanetModel:PivotTo(target)
+        skyPlanetLastCam = target
+    end
+end
+
+--// ---------- WEATHER SHADER V3 (wet gloss puddles + snow accumulation) ----------
 local weatherShaderV3Folder = nil
 local puddleV3Parts = {}
 
@@ -32325,47 +32609,54 @@ local function buildWeatherShaderV3()
     weatherShaderV3Folder = new("Folder", { Name = "BenchWeatherShaderV3" }, fxFolder)
     local folder = weatherShaderV3Folder
     local gloss = math.clamp(Config.weatherShaderV3.wetGloss or 0.8, 0, 1)
-    local count = Config.weatherShaderV3.puddleCount or 20
-    -- reflective puddles scattered around camera
+    local count = math.clamp(Config.weatherShaderV3.puddleCount or 20, 4, 40)
+    local refl = Config.weatherShaderV3.reflectColor or Color3.fromRGB(150, 180, 255)
     for i = 1, count do
-        local a = (i - 1) * math.pi * 2 / count
-        local r = 10 + (i % 5) * 5
+        local a = (i - 1) * 2 * math.pi / count + (i % 3) * 0.4
+        local r = 7 + (i % 6) * 4.2
+        local sx = 3.2 + (i % 4) * 1.15
+        local sz = 2.8 + (i % 3) * 1.05
         local p = new("Part", {
             Name = "WetPuddleV3" .. i,
-            Size = Vector3.new(4 + (i % 4), 0.015, 4 + (i % 3)),
-            CFrame = CFrame.new(math.cos(a) * r, 0.015, math.sin(a) * r),
-            Transparency = 0.92 - gloss * 0.62,
-            Anchored = true, CanCollide = false, CastShadow = false,
-            Material = Enum.Material.Glass,
-            Color = Config.weatherShaderV3.reflectColor or Color3.fromRGB(150, 180, 255),
+            Size = Vector3.new(sx, 0.02, sz),
+            CFrame = CFrame.new(math.cos(a) * r, 0.02, math.sin(a) * r),
+            Transparency = 0.9 - gloss * 0.55,
+            Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
+            CastShadow = false, Material = Enum.Material.Glass, Color = refl,
         }, folder)
+        p:SetAttribute("offX", math.cos(a) * r)
+        p:SetAttribute("offZ", math.sin(a) * r)
         puddleV3Parts[#puddleV3Parts + 1] = p
         if Config.weatherShaderV3.sparkle then
             new("ParticleEmitter", {
                 Name = "PuddleSparkleV3",
                 Texture = "rbxasset://textures/particles/sparkles_main.dds",
-                Color = ColorSequence.new(Color3.new(1, 1, 1), Config.weatherShaderV3.reflectColor),
-                Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 0) }),
+                Color = ColorSequence.new(Color3.new(1, 1, 1), refl),
+                Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.14), NumberSequenceKeypoint.new(1, 0) }),
                 Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) }),
-                Lifetime = NumberRange.new(0.4, 0.8), Speed = NumberRange.new(0.3, 1.2),
-                SpreadAngle = Vector2.new(180, 180), Rate = Config.weatherShaderV3.puddleRate or 30,
+                Lifetime = NumberRange.new(0.4, 0.8),
+                Speed = NumberRange.new(0.3, 1.2),
+                SpreadAngle = Vector2.new(180, 180),
+                Rate = math.clamp(Config.weatherShaderV3.puddleRate or 30, 0, 80) * 0.25,
                 LightEmission = 1,
             }, p)
         end
     end
-    -- snow accumulation layer
-    if Config.weatherShaderV3.snowAccum then
-        for i = 1, 12 do
-            local a = (i - 1) * math.pi / 6
-            local r = 7 + i * 2.5
+    local snowAmt = tonumber(Config.weatherShaderV3.snowAccum) or 0
+    if snowAmt > 0 then
+        for i = 1, 14 do
+            local a = (i - 1) * math.pi / 7 + 0.3
+            local r = 6 + i * 2.2
             local p = new("Part", {
                 Name = "SnowPatchV3" .. i,
-                Size = Vector3.new(5, 0.025, 5),
-                CFrame = CFrame.new(math.cos(a) * r, 0.025, math.sin(a) * r),
-                Transparency = 1 - math.clamp(Config.weatherShaderV3.snowAccum or 0.6, 0, 1) * 0.75,
-                Anchored = true, CanCollide = false, CastShadow = false,
-                Material = Enum.Material.Snow, Color = Color3.new(1, 1, 1),
+                Size = Vector3.new(4.5 + (i % 3), 0.03, 4.2 + (i % 4)),
+                CFrame = CFrame.new(math.cos(a) * r, 0.03, math.sin(a) * r),
+                Transparency = 1 - math.clamp(snowAmt, 0, 1) * 0.8,
+                Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
+                CastShadow = false, Material = Enum.Material.Snow, Color = Color3.new(1, 1, 1),
             }, folder)
+            p:SetAttribute("offX", math.cos(a) * r)
+            p:SetAttribute("offZ", math.sin(a) * r)
             puddleV3Parts[#puddleV3Parts + 1] = p
         end
     end
@@ -32375,19 +32666,21 @@ local function updateWeatherShaderV3(dt)
     if not Config.weatherShaderV3.enabled then clearWeatherShaderV3(); return end
     if not weatherShaderV3Folder then buildWeatherShaderV3() end
     if not weatherShaderV3Folder then return end
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
     local cam = workspace.CurrentCamera
-    if not cam then return end
-    local pos = cam.CFrame.Position
-    for i, p in ipairs(puddleV3Parts) do
+    local base = (root and root.Position) or (cam and cam.CFrame.Position) or Vector3.new(0, 0, 0)
+    local groundY = base.Y - 2.9 + 0.03
+    for _, p in ipairs(puddleV3Parts) do
         if p and p.Parent then
-            local offset = (i % 4) * 4
-            local oz = math.floor(i / 4) * 4
-            p.CFrame = CFrame.new(pos.X + math.cos(tick() + i) * 0.5, 0.015, pos.Z + offset + oz)
+            local ox = p:GetAttribute("offX") or 0
+            local oz = p:GetAttribute("offZ") or 0
+            p.CFrame = CFrame.new(base.X + ox, groundY, base.Z + oz)
         end
     end
 end
 
---// ---------- MINECRAFT FOG V3 (animated layered volumetric-style fog) ----------
+--// ---------- MINECRAFT FOG V3 (dense whiteout like video 2) ----------
 local mcFogV3Folder = nil
 local mcFogV3Parts = {}
 
@@ -32395,6 +32688,8 @@ local function clearMcFogV3()
     if mcFogV3Folder then pcall(function() mcFogV3Folder:Destroy() end) end
     mcFogV3Folder = nil
     mcFogV3Parts = {}
+    -- restore base world fog instead of leaving the whiteout active forever
+    if applyWorldFog then pcall(applyWorldFog) end
 end
 
 local function buildMcFogV3()
@@ -32404,49 +32699,47 @@ local function buildMcFogV3()
     local folder = mcFogV3Folder
     local col = Config.mcFogV3.color
     local layers = math.clamp(Config.mcFogV3.layers or 4, 1, 8)
+    local density = math.clamp(Config.mcFogV3.density or 0.45, 0, 1)
     for i = 1, layers do
         local part = new("Part", {
             Name = "McFogV3Layer" .. i,
-            Size = Vector3.new(180, 0.6, 180),
+            Size = Vector3.new(220, 0.6, 220),
             Transparency = 1,
             Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
             CastShadow = false,
         }, folder)
-        local em = new("ParticleEmitter", {
+        new("ParticleEmitter", {
             Name = "McFogV3Volume" .. i,
             Texture = "rbxasset://textures/particles/smoke_main.dds",
-            Color = ColorSequence.new(col, col:Lerp(Color3.new(1, 1, 1), 0.4)),
+            Color = ColorSequence.new(col, col:Lerp(Color3.new(1, 1, 1), 0.35)),
             Size = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 10 + i * 2.5),
-                NumberSequenceKeypoint.new(0.5, 14 + i * 3.5),
-                NumberSequenceKeypoint.new(1, 18 + i * 4.5),
+                NumberSequenceKeypoint.new(0, 16 + i * 3),
+                NumberSequenceKeypoint.new(0.5, 24 + i * 4),
+                NumberSequenceKeypoint.new(1, 32 + i * 5),
             }),
             Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 0.94),
-                NumberSequenceKeypoint.new(0.5, 0.84),
+                NumberSequenceKeypoint.new(0, 0.96),
+                NumberSequenceKeypoint.new(0.5, 0.86 - density * 0.1),
                 NumberSequenceKeypoint.new(1, 1),
             }),
-            Lifetime = NumberRange.new(7, 14), Speed = NumberRange.new(0.4, 1.8),
+            Lifetime = NumberRange.new(8, 16),
+            Speed = NumberRange.new(0.3, 1.5),
             SpreadAngle = Vector2.new(180, 180),
-            Acceleration = Vector3.new(0.3, 0.15, 0.3),
-            Rate = 50 * math.clamp(Config.mcFogV3.density or 0.55, 0, 1),
-            LightEmission = 0.25, LightInfluence = 0.85,
-            RotSpeed = NumberRange.new(-12, 12),
+            Acceleration = Vector3.new(0.2, 0.1, 0.2),
+            Rate = (18 + density * 50) * (1 + layers * 0.1),
+            LightEmission = 0.2,
+            LightInfluence = 0.9,
+            RotSpeed = NumberRange.new(-10, 10),
             EmissionDirection = Enum.NormalId.Top,
         }, part)
         part:SetAttribute("layer", i)
         mcFogV3Parts[#mcFogV3Parts + 1] = part
     end
-    pcall(function()
-        Lighting.FogColor = col
-        Lighting.FogStart = Config.mcFogV3.start or 8
-        Lighting.FogEnd = 180
-    end)
 end
 
 local function updateMcFogV3(dt)
     if not Config.mcFogV3.enabled then clearMcFogV3(); return end
-    if not mcFogV3Parts or #mcFogV3Parts == 0 then buildMcFogV3() end
+    if not mcFogV3Folder then buildMcFogV3() end
     if not mcFogV3Folder then return end
     local cam = workspace.CurrentCamera
     local char = LocalPlayer.Character
@@ -32454,20 +32747,150 @@ local function updateMcFogV3(dt)
     local base = (root and root.Position) or (cam and cam.CFrame.Position) or Vector3.new(0, 0, 0)
     local t = tick()
     local speed = Config.mcFogV3.flowSpeed or 1.2
+    local density = math.clamp(Config.mcFogV3.density or 0.45, 0, 1)
+    local startD = math.clamp(Config.mcFogV3.start or 6, 0, 200)
+    local endD = startD + (1 - density) * 260 + 25
+    pcall(function()
+        Lighting.FogColor = Config.mcFogV3.color
+        Lighting.FogStart = startD
+        Lighting.FogEnd = endD
+        local atm = Lighting:FindFirstChild("BenchAtmosphere")
+        if atm then
+            atm.Color = Config.mcFogV3.color
+            atm.Decay = Config.mcFogV3.color:Lerp(Color3.new(1, 1, 1), 0.5)
+            atm.Density = 0.12 + density * 0.5
+            atm.Haze = (Config.mcFogV3.haze or 0.75) * 8
+            atm.Glare = 0
+        end
+    end)
+    local layerCount = math.max(#mcFogV3Parts, 1)
     for _, part in ipairs(mcFogV3Parts) do
         if part and part.Parent then
             local layer = tonumber(part:GetAttribute("layer")) or 1
-            local y = base.Y - 1.5 + (Config.mcFogV3.height or 10) * (layer / math.max(#mcFogV3Parts, 1))
-            local driftX = Config.mcFogV3.animate and math.sin(t * 0.18 * speed + layer) * 4 or 0
-            local driftZ = Config.mcFogV3.animate and math.cos(t * 0.14 * speed + layer) * 4 or 0
+            local y = base.Y - 2 + (Config.mcFogV3.height or 12) * (layer / layerCount)
+            local driftX = 0
+            local driftZ = 0
+            if Config.mcFogV3.animate then
+                driftX = math.sin(t * 0.18 * speed + layer) * 5
+                driftZ = math.cos(t * 0.14 * speed + layer) * 5
+            end
             part.CFrame = CFrame.new(base.X + driftX, y, base.Z + driftZ)
             local em = part:FindFirstChildOfClass("ParticleEmitter")
             if em then
                 em.Color = ColorSequence.new(Config.mcFogV3.color,
-                    Config.mcFogV3.color:Lerp(Color3.new(1, 1, 1), 0.4))
-                em.Rate = 50 * math.clamp(Config.mcFogV3.density or 0.55, 0, 1)
+                    Config.mcFogV3.color:Lerp(Color3.new(1, 1, 1), 0.35))
+                em.Rate = (18 + density * 50) * (1 + layer * 0.1)
             end
         end
+    end
+end
+
+--// ---------- RAIN ULTRA (real streaks, direction + color + ground splash) ----------
+local rainFolder = nil
+local rainParts = {}
+local rainData = {}
+local rainSplash = nil
+local rainSplashPart = nil
+
+local function clearRainUltra()
+    if rainFolder then pcall(function() rainFolder:Destroy() end) end
+    rainFolder = nil
+    rainParts = {}
+    rainData = {}
+    rainSplash = nil
+    rainSplashPart = nil
+end
+
+local function buildRainUltra()
+    clearRainUltra()
+    if not (Config.weather.enabled and Config.weather.type == 1) then return end
+    rainFolder = new("Folder", { Name = "BenchRainUltra" }, fxFolder)
+    local count = math.floor(math.clamp(Config.weather.streakCount or 90, 20, 200))
+    local col = Config.weather.color
+    for i = 1, count do
+        local p = new("Part", {
+            Name = "RainStreak" .. i,
+            Size = Vector3.new(0.05, 0.05, 1.0),
+            CFrame = CFrame.new(0, -100, 0),
+            Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
+            CastShadow = false, Material = Enum.Material.Neon,
+            Color = col, Transparency = 0.25,
+        }, rainFolder)
+        rainParts[#rainParts + 1] = p
+        rainData[#rainData + 1] = {
+            x = (math.random() - 0.5) * 70,
+            z = (math.random() - 0.5) * 70,
+            y = math.random() * 45,
+            speed = 55 + math.random() * 35,
+            len = 0.8 + math.random() * 0.8,
+        }
+    end
+    rainSplashPart = new("Part", {
+        Name = "RainSplashPart", Size = Vector3.new(1, 1, 1), Transparency = 1,
+        Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false,
+    }, rainFolder)
+    rainSplash = new("ParticleEmitter", {
+        Name = "RainSplash",
+        Texture = "rbxasset://textures/particles/sparkles_main.dds",
+        Color = ColorSequence.new(col:Lerp(Color3.new(1, 1, 1), 0.4)),
+        Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 0) }),
+        Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) }),
+        Lifetime = NumberRange.new(0.25, 0.5),
+        Speed = NumberRange.new(2, 5),
+        SpreadAngle = Vector2.new(70, 70),
+        Acceleration = Vector3.new(0, -18, 0),
+        Rate = 60 * math.clamp(Config.weather.intensity or 1, 0.1, 5),
+        LightEmission = 0.6,
+    }, rainSplashPart)
+end
+
+local function updateRainUltra(dt)
+    local active = Config.weather.enabled and Config.weather.type == 1
+    if not active then
+        if rainFolder then clearRainUltra() end
+        _G.BenchRainStreaksActive = false
+        return
+    end
+    if not rainFolder then buildRainUltra() end
+    if not rainFolder then return end
+    _G.BenchRainStreaksActive = true
+    local cam = workspace.CurrentCamera
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local base = (root and root.Position) or (cam and cam.CFrame.Position) or Vector3.new(0, 0, 0)
+    local dir = math.rad(Config.weather.direction or 0)
+    local driftX = math.sin(dir) * 0.55
+    local driftZ = math.cos(dir) * 0.55
+    local speedMul = Config.weather.speed or 1
+    local sizeMul = Config.weather.size or 1
+    local col = Config.weather.color
+    local bottom = base.Y - 3
+    for i = 1, #rainParts do
+        local p = rainParts[i]
+        local d = rainData[i]
+        if p and p.Parent and d then
+            d.y = d.y - d.speed * speedMul * dt
+            if d.y < 0 then
+                d.y = 32 + math.random() * 8
+                d.x = (math.random() - 0.5) * 70
+                d.z = (math.random() - 0.5) * 70
+            end
+            local px = base.X + d.x + driftX * (32 - d.y)
+            local pz = base.Z + d.z + driftZ * (32 - d.y)
+            local py = bottom + d.y
+            local len = d.len * sizeMul
+            local vel = Vector3.new(driftX * 30, -d.speed * speedMul, driftZ * 30)
+            p.Size = Vector3.new(0.05 * sizeMul, 0.05 * sizeMul, len * 2.2)
+            p.CFrame = CFrame.lookAt(Vector3.new(px, py, pz), Vector3.new(px, py, pz) + vel)
+            p.Color = col
+        end
+    end
+    if rainSplash and rainSplash.Parent then
+        if rainSplashPart then
+            rainSplashPart.CFrame = CFrame.new(base.X, base.Y - 2.9, base.Z)
+        end
+        rainSplash.Rate = 60 * math.clamp(Config.weather.intensity or 1, 0.1, 5)
+        rainSplash.Color = ColorSequence.new(col:Lerp(Color3.new(1, 1, 1), 0.4))
     end
 end
 
@@ -32519,6 +32942,18 @@ sliderRow(megaPageV2, "Core brightness", 1, 12, Config.saturnOrbV3.coreBrightnes
 toggleRow(megaPageV2, "Orb V3 particles", Config.saturnOrbV3.particles, function(v) Config.saturnOrbV3.particles = v; clearSaturnOrbV3() end)
 toggleRow(megaPageV2, "Orb V3 glow", Config.saturnOrbV3.glow, function(v) Config.saturnOrbV3.glow = v; clearSaturnOrbV3() end)
 
+section(megaPageV2, "SKY PLANET (video 1 giant ringed planet)")
+toggleRow(megaPageV2, "Sky planet", Config.skyPlanet.enabled, function(v)
+    Config.skyPlanet.enabled = v
+    if v then buildSkyPlanet() else clearSkyPlanet() end
+end)
+colorPicker(megaPageV2, "Planet color", Config.skyPlanet, "color", function() clearSkyPlanet() end)
+colorPicker(megaPageV2, "Planet ring color", Config.skyPlanet, "color2", function() clearSkyPlanet() end)
+sliderRow(megaPageV2, "Planet size", 2, 14, Config.skyPlanet.size, "x", function(v) Config.skyPlanet.size = v; clearSkyPlanet() end)
+sliderRow(megaPageV2, "Planet distance", 60, 400, Config.skyPlanet.distance, " stud", function(v) Config.skyPlanet.distance = v end)
+sliderRow(megaPageV2, "Planet height", 0, 200, Config.skyPlanet.height, " stud", function(v) Config.skyPlanet.height = v end)
+sliderRow(megaPageV2, "Planet tilt", -90, 90, Config.skyPlanet.tilt, " deg", function(v) Config.skyPlanet.tilt = v; clearSkyPlanet() end)
+
 local renderMegaV2 = pages.render or pages.gui
 section(renderMegaV2, "WEATHER SHADER V3 (wet gloss rain)")
 toggleRow(renderMegaV2, "Weather shader V3", Config.weatherShaderV3.enabled, function(v)
@@ -32535,12 +32970,23 @@ end)
 sliderRow(renderMegaV2, "Puddle rate", 0, 80, Config.weatherShaderV3.puddleRate, "", function(v)
     Config.weatherShaderV3.puddleRate = v; clearWeatherShaderV3()
 end)
-toggleRow(renderMegaV2, "Snow accumulation V3", Config.weatherShaderV3.snowAccum, function(v)
+toggleRow(renderMegaV2, "Snow accumulation V3", (tonumber(Config.weatherShaderV3.snowAccum) or 0) > 0, function(v)
+    Config.weatherShaderV3.snowAccum = v and 0.6 or 0
+    clearWeatherShaderV3()
+end)
+sliderRow(renderMegaV2, "Snow amount V3", 0, 1, tonumber(Config.weatherShaderV3.snowAccum) or 0, "", function(v)
     Config.weatherShaderV3.snowAccum = v; clearWeatherShaderV3()
 end)
 toggleRow(renderMegaV2, "Puddle sparkle V3", Config.weatherShaderV3.sparkle, function(v)
     Config.weatherShaderV3.sparkle = v; clearWeatherShaderV3()
 end)
+
+section(renderMegaV2, "RAIN ULTRA (real streaks + splash)")
+sliderRow(renderMegaV2, "Rain streak count", 20, 200, Config.weather.streakCount or 90, "", function(v)
+    Config.weather.streakCount = v
+    clearRainUltra()
+end)
+note(renderMegaV2, "Mua that: hat dai co huong (Direction), doi mau (Weather color), vet ban wet gloss. Tuyet roi mem + dong tuyet.", 34)
 
 section(renderMegaV2, "MINECRAFT FOG V3 (animated)")
 toggleRow(renderMegaV2, "MC fog V3", Config.mcFogV3.enabled, function(v)
@@ -32561,10 +33007,12 @@ updateExpansion = function(dt)
     if _origUpdateExpansion17 then pcall(_origUpdateExpansion17, dt) end
     updateGiantAuraV2(dt)
     updateSaturnOrbV3(dt)
+    updateSkyPlanet(dt)
     updateWeatherShaderV3(dt)
     updateMcFogV3(dt)
+    updateRainUltra(dt)
 end
-    print("Expansion 17 loaded: 50 premium auras V2, Saturn orb V3, weather shader V3, MC fog V3")
+    print("Expansion 17 loaded: 50 premium auras V2, Saturn orb V3, sky planet, rain streaks, weather shader V3, MC fog V3")
 end
 
 initCosmeticsAndMusic()
