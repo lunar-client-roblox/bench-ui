@@ -64,6 +64,89 @@ If the AURA tab is still empty, delete the old downloaded file and re-copy the r
 - **Saturn orb was floating next to the player.** It is now a true sky body: anchored ~140 studs out at ~60 studs up in camera space, with a white event-horizon disc and wide purple/pink vortex bands.
 - **Mock runtime was too permissive.** `PivotTo` was a no-op and `game` was userdata, so these bugs passed tests. The mock now moves parts on `PivotTo`, and `tests/run_obf.lua` asserts the obf build creates 7+ pages and 50+ buttons.
 
+## Mini 3D studio (`studio/`)
+
+A self-contained software renderer used to **see** what `bench_ui.lua` builds outside Roblox. Pure Lua 5.1, no external dependencies, no GPU, no network: it runs `bench_ui.lua` in a Roblox-shaped sandbox, walks the resulting Instance tree, and rasterises it to a PNG.
+
+Its purpose is proof, not decoration. Every visual change to the FX is checked by looking at a real rendered frame, so "it should look better now" is never taken on faith.
+
+### Usage
+
+```bash
+# render bench_ui.lua's own FX (45 frames = aura fully spun up)
+luajit studio/cli.lua render --script bench_ui.lua --frames 45 \
+    --dist 15 --pitch 6 --yaw 24 --ty 4 --fov 62 --w 900 --h 560 --ss 2 --out hero.png
+
+# wide sky shot (hides nothing; this is the default on-load composition)
+luajit studio/cli.lua render --script bench_ui.lua --frames 45 \
+    --dist 38 --pitch 14 --yaw 18 --ty 22 --fov 78 --w 1100 --h 620 --ss 2 --out wide.png
+
+# only one FX model, everything else hidden (debugging)
+luajit studio/cli.lua render --script bench_ui.lua --frames 45 --only GiantAuraRNGV2 ...
+
+# what did the script actually create?
+luajit studio/cli.lua probe --script bench_ui.lua      # ~1401 renderable parts
+```
+
+| Option | Meaning |
+|---|---|
+| `--script FILE` | run a Roblox-style script in the sandbox before rendering |
+| `--scene FILE` | procedural scene instead of a script (`scenes/gallery.lua`) |
+| `--w/--h` | output size in pixels |
+| `--ss N` | supersample factor (2 = render 2x, box-downsample) |
+| `--frames N`, `--t` | simulate N frames at 1/60 s first (FX need time to animate) |
+| `--dist`, `--yaw`, `--pitch` | camera orbit in studs / degrees |
+| `--tx/--ty/--tz` | camera target (use `--ty 22` for a sky shot) |
+| `--fov` | vertical field of view |
+| `--hide a,b` | hide parts whose name matches any of these (`,`) |
+| `--only a,b` | inverse of `--hide`: render nothing but these |
+| `--grid` / `--gridExtent` / `--gridSpacing` | draw the studio floor grid |
+| `--noshadow` `--nochar` `--nohud` `--noparticles` | disable those layers |
+| `--glowPool false` | disable the synthetic light pool under the character |
+| `--nobloom` `--novignette` | post-processing toggles |
+| `--out FILE` | destination PNG |
+| `--force` | render even if the script errored |
+
+### Architecture
+
+```
+studio/
+  math3d.lua    Vector2/3, CFrame, Color3, ColorSequence, RNG
+  runtime.lua   Roblox-like Instance tree, services, the script sandbox
+  character.lua R6 rig (canonical Roblox sizes) + pose/hold-tool
+  mesh.lua      procedural meshes + OBJ import + TriangleMesh parts
+  renderer.lua  tessellation, material shading, bloom, vignette, particles
+  raster.lua    near-plane clipping, perspective-correct triangles, soft discs
+  png.lua       PNG writer (zlib-free, own deflate/CRC)
+  cli.lua       `render` / `shot` / `probe`
+```
+
+Scripts run through `runtime.env(world)` via `setfenv`, so `Instance.new`, `Enum`, `game`, `workspace`, `CFrame`, `Vector3`, `Color3`, tweens/services all behave like Roblox. On top of that the sandbox exposes a small non-Roblox `Studio` API (`Studio.addMesh`, `Studio.mesh`, `Studio.world`) for procedural geometry.
+
+R6 proportions follow the published Roblox R6 spec used by community rigs (Torso 2×2×1, Head 2×1×1, each limb 1×2×1), so poses, cosmetics and tool attachment land where they would in game.
+
+### Why some things are drawn the way they are
+
+Rendering a 3D scene made of ~1400 Roblox parts with no GPU forces explicit choices. These are all in `renderer.lua`/`raster.lua` with comments at the call site:
+
+- **Thin wide lit parts** (`size.y <= 0.12`, both X/Z `>= 1.2`) are soft radial plates, not boxes: 4 rings × 24 segments, wobbling rim, per-vertex alpha fade to zero. A puddle or snow patch is a blob dissolved into the floor, not a coloured card lying on it.
+- **Big translucent horizontal neon sheets** (aurora bands) use a 5-ring `plateTris` so they read as glow clouds instead of planks.
+- **Rain streaks / light shafts / rune ticks** are drawn with `raster.line` + a small halo. Their box triangles are sub-pixel at any real distance, so the mesh path degenerated into a wireframe stamp and the rain rendered as a floating barcode.
+- **Tiny neon balls** (`<= 1.2` studs) are glow sprites: at 3–5 px a faceted sphere is an axis-aligned square.
+- **Huge faint balls** (`> 20` studs, alpha `< 0.35`) are billboard discs, because tessellating them showed the mesh's own seams as a wireframe.
+- **Flat faint neon cylinders** (the aura's 13.8-stud ground disc) are light pools drawn by `raster.ellipse`, which raycasts the disc's own plane per pixel so the near half isn't clipped.
+- **Transparent surfaces never write depth**; only `alpha >= 0.999` does. Additive blending is reserved for faint neon (`transparency > 0.6`), otherwise transparent FX stack to white.
+- **The floor is unprojected per pixel** (`raster.groundPlane`): radial light pool → dark far colour → whatever backdrop is already drawn, so the horizon dissolves instead of ending in a bar. Grid lines split into 10 segments with a `(1 - d/extent)²` alpha for the same reason.
+
+### Tests
+
+```bash
+luajit tests/run_studio.lua    # modules, PNG bytes, near-plane clip, meshes, R6,
+                               # every special render path, and bench_ui.lua in the sandbox
+```
+
+`run_studio.lua` asserts pixels, not just "did not error": e.g. `flat neon disc paints a pool 9494 px`, `rain streak paints a line 60 px`. That is what catches a renderer regression that silently falls back to a wireframe.
+
 ## Validation
 
 ```bash
@@ -73,6 +156,7 @@ luajit tests/run_ui_check.lua             # 26/26 UI sections OK, 7 tabs
 luajit tests/run_obf.lua                  # obfuscated build: chunk ok, frames ok
 luajit tests/run_tab_sim.lua              # click all 7 tabs -> AURA 8/8, RENDER 9/9, COSMETIC 3/3 reachable
 luajit tests/run_visual_objs.lua          # prove FX instances + geometry: aura 444 parts (384 blocks), orb 273, sky planet 435, 90 rain streaks, 20 puddles, 14 snow patches, 4 fog layers
+luajit tests/run_studio.lua               # software-rendered proof: sandbox bench_ui.lua, 1411 parts, all render paths paint pixels
 ```
 
 All 17 `initExpansionN()` calls return `true` with no errors under the mock runtime.
