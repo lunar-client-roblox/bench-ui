@@ -467,8 +467,23 @@ function Inst.methods:GetAttribute(k) return rawget(self, "_props")["_attr_" .. 
 function Inst.methods:GetPropertyChangedSignal() return signal() end
 function Inst.methods:GetAttributeChangedSignal() return signal() end
 function Inst.methods:GetFullName() return rawget(self, "_props").Name or "" end
-function Inst.methods:PivotTo() end
-function Inst.methods:GetPivot() return CF.new(0, 0, 0) end
+function Inst.methods:PivotTo(cf)
+    -- faithful enough for tests: remember the pivot and offset all descendant parts
+    local old = rawget(self, "_props")._pivot
+    rawget(self, "_props")._pivot = cf
+    local delta = old and (cf * old:Inverse()) or cf
+    local function visit(node)
+        if node:IsA("BasePart") then
+            local c = rawget(node, "_props").CFrame
+            if c then rawget(node, "_props").CFrame = delta * c end
+        end
+        for _, ch in ipairs(rawget(node, "_children")) do visit(ch) end
+    end
+    visit(self)
+end
+function Inst.methods:GetPivot()
+    return rawget(self, "_props")._pivot or CF.new(0, 0, 0)
+end
 function Inst.methods:GetBoundingBox()
     return CF.new(0, 0, 0), V3.new(2, 5, 1)
 end

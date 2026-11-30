@@ -1054,7 +1054,7 @@ local subtitle = new("TextLabel", {
     TextSize = 10,
     TextColor3 = Theme.muted,
     TextXAlignment = Enum.TextXAlignment.Left,
-    Text = "aim · esp · sky · cosmetic · music · v3.2",
+    Text = "aim · esp · sky · cosmetic · music · v3.3",
     ZIndex = 23,
 }, header)
 tint(subtitle, "TextColor3", "muted")
@@ -1918,7 +1918,7 @@ buttonRow(pages.info, "UNLOAD", Color3.fromRGB(58, 26, 30), function()
     end
 end)
 
-note(pages.info, "v3.2 · 33k lines · 17 expansions · AURA + weather + FX · no key", 16)
+note(pages.info, "v3.3 · 33k lines · 17 expansions · AURA + weather + FX · no key", 16)
 
 --// COMBAT page
 section(pages.combat, "aimbot")
@@ -9888,27 +9888,41 @@ local function initCosmeticsAndMusic()
     end))
 
     cosmeticRefresh()
-    if initExpansion then pcall(initExpansion) end
-    if initExpansion2 then pcall(initExpansion2) end
-    if initExpansion3 then pcall(initExpansion3) end
-    if initExpansion4 then pcall(initExpansion4) end
-    if initExpansion5 then pcall(initExpansion5) end
-    if initExpansion6 then pcall(initExpansion6) end
-    if initExpansion7 then pcall(initExpansion7) end
-    if initExpansion8 then pcall(initExpansion8) end
-    if initExpansion9 then pcall(initExpansion9) end
-    if initExpansion10 then pcall(initExpansion10) end
-    if initExpansion11 then pcall(initExpansion11) end
-    if initExpansion12 then pcall(initExpansion12) end
-    if initExpansion13 then pcall(initExpansion13) end
-    if initExpansion14 then pcall(initExpansion14) end
-    if initExpansion15 then pcall(initExpansion15) end
-    if initExpansion16 then pcall(initExpansion16) end
-    if initExpansion17 then pcall(initExpansion17) end
+    -- run each expansion with a named error report instead of swallowing failures
+    local expansionErrors = {}
+    local function runExpansion(name)
+        local fn = getfenv and nil
+        local f = _G[name]
+        if type(f) ~= "function" then
+            expansionErrors[#expansionErrors + 1] = name .. " MISSING"
+            return
+        end
+        local ok, err = pcall(f)
+        if not ok then
+            expansionErrors[#expansionErrors + 1] = name .. " -> " .. tostring(err)
+            print("BENCH EXPANSION ERROR in " .. name .. ": " .. tostring(err))
+        end
+    end
+    runExpansion("initExpansion")
+    runExpansion("initExpansion2")
+    runExpansion("initExpansion3")
+    runExpansion("initExpansion4")
+    runExpansion("initExpansion5")
+    runExpansion("initExpansion6")
+    runExpansion("initExpansion7")
+    runExpansion("initExpansion8")
+    runExpansion("initExpansion9")
+    runExpansion("initExpansion10")
+    runExpansion("initExpansion11")
+    runExpansion("initExpansion12")
+    runExpansion("initExpansion13")
+    runExpansion("initExpansion14")
+    runExpansion("initExpansion15")
+    runExpansion("initExpansion16")
+    runExpansion("initExpansion17")
     if ui.refreshCosThumbs then
         pcall(ui.refreshCosThumbs)
     end
-
     -- build self-check: makes a stale/partial file obvious in the executor console
     local auraKidCount = 0
     local renderKidCount = 0
@@ -9916,9 +9930,19 @@ local function initCosmeticsAndMusic()
         if pages.aura then auraKidCount = #pages.aura:GetChildren() end
         if pages.render then renderKidCount = #pages.render:GetChildren() end
     end
-    print("BENCH v3.2 self-check: AURA UI=" .. auraKidCount .. " | RENDER UI=" .. renderKidCount)
-    if auraKidCount < 10 then
-        print("BENCH WARNING: AURA UI rong — ban dang chay file CU hoac file thieu. Hay tai lai bench_ui.lua tu GitHub master (v3.2).")
+    print("BENCH v3.3 self-check: AURA UI=" .. auraKidCount .. " | RENDER UI=" .. renderKidCount
+        .. " | expansion errors=" .. tostring(#expansionErrors))
+    if #expansionErrors > 0 then
+        print("BENCH EXPANSION ERRORS (" .. tostring(#expansionErrors) .. "):")
+        for _, e in ipairs(expansionErrors) do print("  - " .. e) end
+    end
+    -- if an expansion aborted halfway, rebuild the AURA page on demand so it is never blank
+    if auraKidCount < 10 and pages and pages.aura then
+        local ok = pcall(function()
+            if initExpansion then initExpansion() end
+        end)
+        print("BENCH RECOVERY: rebuild AURA page -> " .. (ok and "ok" or "failed")
+            .. " (" .. tostring(#pages.aura:GetChildren()) .. " children)")
     end
 
     hubSound = new("Sound", {
@@ -10126,7 +10150,7 @@ if getgenv then
 --// extra features and configs
 -- Added for 10k+ line milestone
 local MILESTONE = true
-print("Bench UI v3.2: 33k+ lines, 17 expansions, AURA UI + weather + FX (milestone=" .. tostring(MILESTONE) .. ")")
+print("Bench UI v3.3: 33k+ lines, 17 expansions, AURA UI + weather + FX (milestone=" .. tostring(MILESTONE) .. ")")
 
 -- Extra config fields
 Config.misc.moonPhase = 0
@@ -31598,6 +31622,7 @@ Config.saturnOrbV3 = Config.saturnOrbV3 or {
     color2 = Color3.fromRGB(255, 255, 255), size = 0.7,
     spin = 70, tilt = 26, particles = true, glow = true,
     ringLayers = 8, coreBrightness = 6,
+    distance = 140, height = 60, side = 0,
 }
 Config.weatherShaderV3 = Config.weatherShaderV3 or {
     enabled = true, wetGloss = 0.8, reflectColor = Color3.fromRGB(150, 180, 255),
@@ -32426,61 +32451,68 @@ local function buildSaturnOrbV3()
     local col = Config.saturnOrbV3.color
     local col2 = Config.saturnOrbV3.color2
     local s = Config.saturnOrbV3.size or 1
-    local tilt = math.rad(Config.saturnOrbV3.tilt or 26)
+    local tilt = math.rad(Config.saturnOrbV3.tilt or 24)
 
-    -- bright white heart + layered glow (video: white core inside the vortex)
-    local core = fxPart(model, Vector3.new(3.0, 3.0, 3.0) * s, CFrame.new(0, 0, 0),
-        Color3.new(1, 1, 1), 0.02, Enum.Material.Neon, Enum.PartType.Ball)
+    -- SKY BODY, not a handheld orb: large white event-horizon disc + wide vortex bands.
+    -- Radius here is in studs; the update loop parks it far away so it reads as a planet.
+    local baseCF = CFrame.new(0, 0, 0) * CFrame.Angles(tilt, 0, math.rad(11))
+    local discRadius = 17 * s
+    local discCF = baseCF * CFrame.Angles(0, 0, math.rad(90))
+    local core = fxPart(model, Vector3.new(0.5 * s, discRadius * 2, discRadius * 2), discCF,
+        Color3.new(1, 1, 1), 0.01, Enum.Material.Neon, Enum.PartType.Cylinder)
     saturnV3Parts[#saturnV3Parts + 1] = core
-    fxPart(model, Vector3.new(4.3, 4.3, 4.3) * s, CFrame.new(0, 0, 0),
-        col:Lerp(Color3.new(1, 1, 1), 0.55), 0.62, Enum.Material.Neon, Enum.PartType.Ball)
-    fxPart(model, Vector3.new(5.9, 5.9, 5.9) * s, CFrame.new(0, 0, 0),
-        col, 0.9, Enum.Material.Neon, Enum.PartType.Ball)
 
-    -- thin swirled bands hugging the core (true hollow rings, ~2.1x core diameter)
-    local baseCF = CFrame.new(0, 0, 0) * CFrame.Angles(tilt, 0, math.rad(9))
+    -- thin halo rim right on the disc edge so the white circle does not look pasted on
+    ringSegments(model, saturnV3Parts, baseCF, discRadius * 1.02, 40, 0.40 * s,
+        Color3.new(1, 1, 1), 0.25, Enum.Material.Neon, 0.4 * s, 2.0, 0, 0)
+
+    -- wide vortex bands (purple -> pink), faint and long like the video swirl
     local bandDefs = {
-        { r = 1.95, segs = 32, t = 0.10, tr = 0.16, ph = 0.0 },
-        { r = 2.20, segs = 34, t = 0.07, tr = 0.26, ph = 1.1 },
-        { r = 2.45, segs = 36, t = 0.12, tr = 0.34, ph = 2.2 },
-        { r = 2.70, segs = 36, t = 0.06, tr = 0.44, ph = 0.6 },
-        { r = 2.95, segs = 38, t = 0.09, tr = 0.52, ph = 1.7 },
-        { r = 3.20, segs = 40, t = 0.05, tr = 0.62, ph = 2.8 },
+        { r = 1.10, segs = 34, t = 0.60, tr = 0.30, ph = 0.0 },
+        { r = 1.26, segs = 36, t = 1.15, tr = 0.22, ph = 1.1 },
+        { r = 1.44, segs = 38, t = 0.75, tr = 0.38, ph = 2.2 },
+        { r = 1.66, segs = 40, t = 1.45, tr = 0.30, ph = 0.6 },
+        { r = 1.92, segs = 42, t = 0.90, tr = 0.44, ph = 1.7 },
+        { r = 2.22, segs = 44, t = 1.75, tr = 0.40, ph = 2.8 },
+        { r = 2.55, segs = 46, t = 1.05, tr = 0.52, ph = 0.9 },
     }
     for i = 1, #bandDefs do
         local b = bandDefs[i]
         local c = col2:Lerp(col, (i - 1) / math.max(#bandDefs - 1, 1))
-        ringSegments(model, saturnV3Parts, baseCF, b.r * s, b.segs, b.t * s, c, b.tr,
-            Enum.Material.Neon, b.r * 0.055 * s, 2.4, b.ph, 0.035)
+        ringSegments(model, saturnV3Parts, baseCF, b.r * discRadius, b.segs, b.t * s, c, b.tr,
+            Enum.Material.Neon, b.r * discRadius * 0.07, 2.2, b.ph, 0.05)
     end
-    ringSegments(model, saturnV3Parts, baseCF, 3.6 * s, 40, 0.04 * s,
-        col2:Lerp(col, 0.8), 0.8, Enum.Material.Neon, 0.10 * s, 2.0, 0.4, 0)
 
-    -- bright sparks riding the bands
-    for i = 1, 14 do
-        local a = (i - 1) * 2 * math.pi / 14 + i * 0.18
-        local r = (2.0 + (i % 5) * 0.32) * s
-        local p = fxPart(model, Vector3.new(0.16, 0.16, 0.16) * s,
-            baseCF * CFrame.new(math.cos(a) * r, math.sin(a * 2.4) * 0.08 * s, math.sin(a) * r),
-            (i % 2 == 0) and Color3.new(1, 1, 1) or col2, 0.02,
-            Enum.Material.Neon, Enum.PartType.Ball)
-        saturnV3Parts[#saturnV3Parts + 1] = p
+    -- two spiral arms wrapping outward (the swirl in video 1)
+    for arm = 1, 2 do
+        for i = 1, 15 do
+            local f = (i - 1) / 14
+            local r = (1.05 + f * 1.45) * discRadius
+            local a = f * 5.4 + (arm - 1) * math.pi
+            local p = fxPart(model, Vector3.new(0.9, 0.9, 0.9) * s,
+                baseCF * CFrame.new(math.cos(a) * r, math.sin(a * 1.7) * 0.05 * discRadius, math.sin(a) * r),
+                (i % 3 == 0) and Color3.new(1, 1, 1) or col2,
+                0.05 + f * 0.55, Enum.Material.Neon, Enum.PartType.Ball)
+            saturnV3Parts[#saturnV3Parts + 1] = p
+        end
     end
 
     if Config.saturnOrbV3.particles then
+        local emitPart = fxPart(model, Vector3.new(1, 1, 1), baseCF,
+            col, 1, Enum.Material.SmoothPlastic, Enum.PartType.Block)
         new("ParticleEmitter", {
             Name = "SaturnV3Sparks",
             Texture = "rbxasset://textures/particles/sparkles_main.dds",
             Color = ColorSequence.new(col, col2),
-            Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3 * s), NumberSequenceKeypoint.new(1, 0) }),
-            Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.12), NumberSequenceKeypoint.new(1, 1) }),
-            Lifetime = NumberRange.new(1, 1.8), Speed = NumberRange.new(1, 5),
-            SpreadAngle = Vector2.new(180, 180), Rate = 40, LightEmission = 1,
-        }, core)
+            Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2 * s), NumberSequenceKeypoint.new(1, 0) }),
+            Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) }),
+            Lifetime = NumberRange.new(2, 5), Speed = NumberRange.new(2, 10),
+            SpreadAngle = Vector2.new(180, 180), Rate = 60, LightEmission = 1,
+        }, emitPart)
     end
     if Config.saturnOrbV3.glow then
-        new("PointLight", { Brightness = Config.saturnOrbV3.coreBrightness or 6, Range = 42 * s, Color = col }, core)
-        new("Highlight", { FillColor = col, OutlineColor = col2, FillTransparency = 0.4, OutlineTransparency = 0.12 }, model)
+        new("PointLight", { Brightness = Config.saturnOrbV3.coreBrightness or 6,
+            Range = 200 * s, Color = col }, core)
     end
 end
 
@@ -32488,17 +32520,20 @@ local function updateSaturnOrbV3(dt)
     if not Config.saturnOrbV3.enabled then clearSaturnOrbV3(); return end
     if not saturnOrbV3Model then buildSaturnOrbV3() end
     if not saturnOrbV3Model then return end
-    local char = LocalPlayer.Character
-    local root = char and char:FindFirstChild("HumanoidRootPart")
-    if not root then return end
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    -- it is a SKY object: anchored in the sky in front of the camera, never next to the player
     local s = Config.saturnOrbV3.size or 1
-    local target = root.CFrame * CFrame.new(0, 3.2, -4.2)
+    local dist = Config.saturnOrbV3.distance or 140
+    local height = Config.saturnOrbV3.height or 60
+    local side = Config.saturnOrbV3.side or 0
+    local target = cam.CFrame * CFrame.new(side, height, -dist)
     local last = saturnOrbV3LastCF
     local moved = true
     if last then
         local dp = (target.Position - last.Position).Magnitude
         local dl = (target.LookVector - last.LookVector).Magnitude
-        if dp < 0.002 and dl < 0.002 then moved = false end
+        if dp < 0.8 and dl < 0.01 then moved = false end
     end
     if moved then
         saturnOrbV3Model:PivotTo(target * CFrame.Angles(0, tick() * math.rad(Config.saturnOrbV3.spin or 70), 0))
@@ -32939,7 +32974,7 @@ toggleRow(megaPageV2, "Glow", Config.giantAuraV2.glow, function(v) Config.giantA
 toggleRow(megaPageV2, "Pulse", Config.giantAuraV2.pulse, function(v) Config.giantAuraV2.pulse = v end)
 note(megaPageV2, "50 premium aura RNG: Celestial, Equinox, Solstice, Galaxy, Nebula, Void, Supernova, Blackhole, Eternal, Divine, Olympian...", 34)
 
-section(megaPageV2, "SATURN ORB V3 (video style)")
+section(megaPageV2, "SATURN ORB V3 (sky planet, video style)")
 toggleRow(megaPageV2, "Saturn orb V3", Config.saturnOrbV3.enabled, function(v)
     Config.saturnOrbV3.enabled = v
     if v then buildSaturnOrbV3() else clearSaturnOrbV3() end
@@ -32951,6 +32986,9 @@ sliderRow(megaPageV2, "Orb V3 spin", 0, 360, Config.saturnOrbV3.spin, " deg/s", 
 sliderRow(megaPageV2, "Ring tilt", -90, 90, Config.saturnOrbV3.tilt, " deg", function(v) Config.saturnOrbV3.tilt = v; clearSaturnOrbV3() end)
 sliderRow(megaPageV2, "Ring layers", 2, 12, Config.saturnOrbV3.ringLayers, "", function(v) Config.saturnOrbV3.ringLayers = v; clearSaturnOrbV3() end)
 sliderRow(megaPageV2, "Core brightness", 1, 12, Config.saturnOrbV3.coreBrightness, "", function(v) Config.saturnOrbV3.coreBrightness = v; clearSaturnOrbV3() end)
+sliderRow(megaPageV2, "Orb distance (sky)", 40, 400, Config.saturnOrbV3.distance or 120, " stud", function(v) Config.saturnOrbV3.distance = v end)
+sliderRow(megaPageV2, "Orb height (sky)", -40, 250, Config.saturnOrbV3.height or 55, " stud", function(v) Config.saturnOrbV3.height = v end)
+sliderRow(megaPageV2, "Orb side offset", -120, 120, Config.saturnOrbV3.side or 0, " stud", function(v) Config.saturnOrbV3.side = v end)
 toggleRow(megaPageV2, "Orb V3 particles", Config.saturnOrbV3.particles, function(v) Config.saturnOrbV3.particles = v; clearSaturnOrbV3() end)
 toggleRow(megaPageV2, "Orb V3 glow", Config.saturnOrbV3.glow, function(v) Config.saturnOrbV3.glow = v; clearSaturnOrbV3() end)
 

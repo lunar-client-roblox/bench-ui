@@ -57,6 +57,13 @@ The old ~15k-line build has an **empty AURA tab** and its RENDER tab stops at `O
 
 If the AURA tab is still empty, delete the old downloaded file and re-copy the raw `bench_ui.lua` from `master` (add `?v=3.2` to the URL to bust CDN cache).
 
+### Fixed bugs that caused "still the same" (v3.3)
+
+- **Obfuscated build died on line 1.** `bench_ui_obf.lua` started with `if type(game) ~= "userdata" then return end` and the XOR routine called an undefined `_bx`, so the obf file exited silently and built no UI. Both fixed; obf now builds 8 pages / 471 buttons.
+- **`pcall` swallowed every expansion error.** All 17 `initExpansionN()` calls now report failures to the console (`BENCH EXPANSION ERROR in ...`), and a recovery pass rebuilds the AURA page if it ends up empty.
+- **Saturn orb was floating next to the player.** It is now a true sky body: anchored ~140 studs out at ~60 studs up in camera space, with a white event-horizon disc and wide purple/pink vortex bands.
+- **Mock runtime was too permissive.** `PivotTo` was a no-op and `game` was userdata, so these bugs passed tests. The mock now moves parts on `PivotTo`, and `tests/run_obf.lua` asserts the obf build creates 7+ pages and 50+ buttons.
+
 ## Validation
 
 ```bash

@@ -89,5 +89,28 @@ if not auraStats or auraStats < 200 then okGeom = false end
 if ringModels < 3 then okGeom = false end
 if rain < 80 then okGeom = false end
 
-print("VISUAL OBJ RESULT: " .. ((missing == 0 and okGeom) and "ALL PRESENT + GEOMETRY OK" or "CHECK FAILED"))
+-- Saturn orb must be a SKY object far from the character, not a handheld orb
+local orb = byName["SaturnOrbV3"]
+local orbOk = true
+if orb then
+    local partsList = {}
+    walk(orb, function(c) if c:IsA("BasePart") then partsList[#partsList + 1] = c end end)
+    local center = Vector3.new(0, 0, 0)
+    for _, pt in ipairs(partsList) do
+        local p = pt.Position or pt.CFrame.Position
+        center = center + p
+    end
+    if #partsList > 0 then center = center / #partsList end
+    local camPos = ctx.cam.CFrame.Position
+    local charRoot = ctx.char:FindFirstChild("HumanoidRootPart")
+    if not charRoot then charRoot = ctx.char:FindFirstChild("Torso") end
+    local charPos = charRoot and charRoot.Position or ctx.char:GetPivot().Position
+    local dChar = (center - charPos).Magnitude
+    local dCam = (center - camPos).Magnitude
+    print(string.format("  Orb center: %.0f studs from char, %.0f studs from camera", dChar, dCam))
+    if dChar < 40 then orbOk = false; print("  ORB FAIL: still attached next to the character") end
+    if dCam > 260 then orbOk = false; print("  ORB FAIL: too far to be visible") end
+end
+
+print("VISUAL OBJ RESULT: " .. ((missing == 0 and okGeom and orbOk) and "ALL PRESENT + GEOMETRY OK" or "CHECK FAILED"))
 print("DONE")
