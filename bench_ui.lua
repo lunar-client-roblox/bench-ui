@@ -1054,7 +1054,7 @@ local subtitle = new("TextLabel", {
     TextSize = 10,
     TextColor3 = Theme.muted,
     TextXAlignment = Enum.TextXAlignment.Left,
-    Text = "aim · esp · sky · cosmetic · music",
+    Text = "aim · esp · sky · cosmetic · music · v3.2",
     ZIndex = 23,
 }, header)
 tint(subtitle, "TextColor3", "muted")
@@ -1918,7 +1918,7 @@ buttonRow(pages.info, "UNLOAD", Color3.fromRGB(58, 26, 30), function()
     end
 end)
 
-note(pages.info, "v3.0 · mobile build · no key", 16)
+note(pages.info, "v3.2 · 33k lines · 17 expansions · AURA + weather + FX · no key", 16)
 
 --// COMBAT page
 section(pages.combat, "aimbot")
@@ -9909,6 +9909,18 @@ local function initCosmeticsAndMusic()
         pcall(ui.refreshCosThumbs)
     end
 
+    -- build self-check: makes a stale/partial file obvious in the executor console
+    local auraKidCount = 0
+    local renderKidCount = 0
+    if pages then
+        if pages.aura then auraKidCount = #pages.aura:GetChildren() end
+        if pages.render then renderKidCount = #pages.render:GetChildren() end
+    end
+    print("BENCH v3.2 self-check: AURA UI=" .. auraKidCount .. " | RENDER UI=" .. renderKidCount)
+    if auraKidCount < 10 then
+        print("BENCH WARNING: AURA UI rong — ban dang chay file CU hoac file thieu. Hay tai lai bench_ui.lua tu GitHub master (v3.2).")
+    end
+
     hubSound = new("Sound", {
         Name = "BenchMusicSound",
         Volume = math.clamp(Config.yt.volume / 100, 0, 1),
@@ -10114,7 +10126,7 @@ if getgenv then
 --// extra features and configs
 -- Added for 10k+ line milestone
 local MILESTONE = true
-print("Bench UI: Running on " .. tostring(MILESTONE) .. " - aiming for 10,000+ lines!")
+print("Bench UI v3.2: 33k+ lines, 17 expansions, AURA UI + weather + FX (milestone=" .. tostring(MILESTONE) .. ")")
 
 -- Extra config fields
 Config.misc.moonPhase = 0

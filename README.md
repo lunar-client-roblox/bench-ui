@@ -1,6 +1,6 @@
-# BENCH UI v3 — Roblox Lua Script (Lua 5.1)
+# BENCH UI v3.2 — Roblox Lua Script (Lua 5.1)
 
-Single-file Roblox executor UI (`bench_ui.lua`) with 17 feature expansions, ~32.5k lines of real code, plus an obfuscated build (`bench_ui_obf.lua`, XOR + base64 loader).
+Single-file Roblox executor UI (`bench_ui.lua`) with 17 feature expansions, ~33k lines of real code, plus an obfuscated build (`bench_ui_obf.lua`, XOR + base64 loader).
 
 ## Files
 
@@ -45,6 +45,17 @@ Single-file Roblox executor UI (`bench_ui.lua`) with 17 feature expansions, ~32.
 15. Elite cosmetic presets — 150 entries + renderer.
 16. **GIANT AURA RNG** (36 premium auras: multi-ring/halo/ground-rune/beams/spikes/particles from attached videos), **Saturn Orb V2** (tilted glowing ring orb above head), **Weather Shader V2** (rain wet-gloss puddles + snow accumulation), **Minecraft Fog V2** (animated layered volumetric-style fog).
 17. **GIANT AURA RNG V2** (50 premium auras, video-accurate **segmented hollow rings** + umbrella halo with rim/ribs/cone + rotating ground runes + vertical beams + light pillar, 444 parts), **Saturn Orb V3** (hollow swirled bands + white core + orbiting sparks, 273 parts), **Sky Planet** (giant white-core vortex/ringed planet in the sky like video 1, 435 parts), **Rain Ultra** (90 real falling streaks + ground splash, direction/color aware), **Weather Shader V3** (20 reflective wet puddles + 14 snow patches + sparkles), **Minecraft Fog V3** (near-white whiteout, 4 animated layers, drives Lighting fog each frame).
+
+## Verify you are running v3.2 (not the old 16k file)
+
+The old ~15k-line build has an **empty AURA tab** and its RENDER tab stops at `ORBIT FX`; that is the old file, not this one. v3.2 shows:
+
+- Header subtitle ends with `· v3.2` and INFO says `v3.2 · 33k lines · 17 expansions`.
+- Executor console prints `BENCH v3.2 self-check: AURA UI=122 | RENDER UI=206` and `Expansion 17 loaded: ...`.
+- AURA tab contains `GIANT AURA RNG V2`, `SATURN ORB V3`, `SKY PLANET`; RENDER contains `RAIN ULTRA` and `MINECRAFT FOG V3`.
+- On load the giant pink aura, angel wings, sky planet, rain streaks and fog are ON by default.
+
+If the AURA tab is still empty, delete the old downloaded file and re-copy the raw `bench_ui.lua` from `master` (add `?v=3.2` to the URL to bust CDN cache).
 
 ## Validation
 
