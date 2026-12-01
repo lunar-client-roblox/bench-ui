@@ -725,10 +725,14 @@ function M.env(world)
     env.delay = function() end
     env.spawn = function(fn) fn() end
     env.Random = { new = function(seed) return math3d.RNG.new(seed or 1) end }
-    -- executors expose a shared global table; expansions register into it
-    env._G = env
-    env.shared = env
-    env.getgenv = function() return env end
+    -- In Roblox _G is a SHARED table, separate from this chunk's environment:
+    -- `function foo()` does NOT put foo in _G. Aliasing _G to env here hid a
+    -- regression where expansions were looked up as _G[name] and every one
+    -- reported MISSING (empty AURA tab, no aura / sky / rain at all).
+    local sharedG = {}
+    env._G = sharedG
+    env.shared = sharedG
+    env.getgenv = function() return sharedG end
     -- studio-only authoring API (not part of Roblox)
     env.Studio = {}
     env.getgenv = function() return env end

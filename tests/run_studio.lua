@@ -162,6 +162,21 @@ else
     check("rain streaks present", (byParent["BenchRainUltra"] or 0) >= 90,
         (byParent["BenchRainUltra"] or 0) .. " parts")
 
+    -- Roblox _G is a shared table separate from the chunk env, so an expansion
+    -- looked up as _G[name] is nil. That silently emptied the AURA tab in v3.3;
+    -- assert the UI is actually populated, not merely present.
+    check("_G is not the chunk env", env._G ~= env)
+    -- The script prints its own child counts; capture them. `pages` is a chunk
+    -- local, so this is the only way to see them from outside. A MISSING
+    -- expansion leaves AURA=2 / RENDER=9 and errors=17.
+    local sc = (env._G and env._G.BenchSelfCheck) or {}
+    local auraKids = sc.aura or -1
+    local renderKids = sc.render or -1
+    local expErrors = sc.errors or -1
+    check("no expansion reported MISSING", expErrors == 0, expErrors .. " errors")
+    check("AURA tab populated by expansions", auraKids >= 100, auraKids .. " children")
+    check("RENDER tab populated by expansions", renderKids >= 150, renderKids .. " children")
+
     -- rain must actually be animating in 3D, not parked at spawn
     local yBefore, yAfter, n = 0, 0, 0
     for _, p in ipairs(parts) do

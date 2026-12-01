@@ -9889,10 +9889,13 @@ local function initCosmeticsAndMusic()
 
     cosmeticRefresh()
     -- run each expansion with a named error report instead of swallowing failures
+    -- NOTE: expansions are plain globals (`function initExpansion()`), so they
+    -- live in THIS chunk's environment -- NOT in _G. In Roblox _G is a separate
+    -- shared table, so `_G[name]` finds nothing and all 17 expansions used to
+    -- report MISSING: empty AURA tab, no aura / sky planet / rain at all.
+    -- Reference each function directly so lookup happens in the right scope.
     local expansionErrors = {}
-    local function runExpansion(name)
-        local fn = getfenv and nil
-        local f = _G[name]
+    local function runExpansion(name, f)
         if type(f) ~= "function" then
             expansionErrors[#expansionErrors + 1] = name .. " MISSING"
             return
@@ -9903,23 +9906,23 @@ local function initCosmeticsAndMusic()
             print("BENCH EXPANSION ERROR in " .. name .. ": " .. tostring(err))
         end
     end
-    runExpansion("initExpansion")
-    runExpansion("initExpansion2")
-    runExpansion("initExpansion3")
-    runExpansion("initExpansion4")
-    runExpansion("initExpansion5")
-    runExpansion("initExpansion6")
-    runExpansion("initExpansion7")
-    runExpansion("initExpansion8")
-    runExpansion("initExpansion9")
-    runExpansion("initExpansion10")
-    runExpansion("initExpansion11")
-    runExpansion("initExpansion12")
-    runExpansion("initExpansion13")
-    runExpansion("initExpansion14")
-    runExpansion("initExpansion15")
-    runExpansion("initExpansion16")
-    runExpansion("initExpansion17")
+    runExpansion("initExpansion", initExpansion)
+    runExpansion("initExpansion2", initExpansion2)
+    runExpansion("initExpansion3", initExpansion3)
+    runExpansion("initExpansion4", initExpansion4)
+    runExpansion("initExpansion5", initExpansion5)
+    runExpansion("initExpansion6", initExpansion6)
+    runExpansion("initExpansion7", initExpansion7)
+    runExpansion("initExpansion8", initExpansion8)
+    runExpansion("initExpansion9", initExpansion9)
+    runExpansion("initExpansion10", initExpansion10)
+    runExpansion("initExpansion11", initExpansion11)
+    runExpansion("initExpansion12", initExpansion12)
+    runExpansion("initExpansion13", initExpansion13)
+    runExpansion("initExpansion14", initExpansion14)
+    runExpansion("initExpansion15", initExpansion15)
+    runExpansion("initExpansion16", initExpansion16)
+    runExpansion("initExpansion17", initExpansion17)
     if ui.refreshCosThumbs then
         pcall(ui.refreshCosThumbs)
     end
@@ -9936,13 +9939,21 @@ local function initCosmeticsAndMusic()
         print("BENCH EXPANSION ERRORS (" .. tostring(#expansionErrors) .. "):")
         for _, e in ipairs(expansionErrors) do print("  - " .. e) end
     end
+    -- publish the counts to the shared table so external checks (and other
+    -- scripts) can assert the build is complete without scraping the console
+    _G.BenchSelfCheck = {
+        aura = auraKidCount, render = renderKidCount, errors = #expansionErrors,
+        errorList = expansionErrors, version = "3.3",
+    }
     -- if an expansion aborted halfway, rebuild the AURA page on demand so it is never blank
     if auraKidCount < 10 and pages and pages.aura then
         local ok = pcall(function()
             if initExpansion then initExpansion() end
         end)
+        local rebuilt = #pages.aura:GetChildren()
+        _G.BenchSelfCheck.aura = rebuilt
         print("BENCH RECOVERY: rebuild AURA page -> " .. (ok and "ok" or "failed")
-            .. " (" .. tostring(#pages.aura:GetChildren()) .. " children)")
+            .. " (" .. tostring(rebuilt) .. " children)")
     end
 
     hubSound = new("Sound", {

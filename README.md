@@ -57,6 +57,26 @@ The old ~15k-line build has an **empty AURA tab** and its RENDER tab stops at `O
 
 If the AURA tab is still empty, delete the old downloaded file and re-copy the raw `bench_ui.lua` from `master` (add `?v=3.2` to the URL to bust CDN cache).
 
+### v3.36 — the empty AURA tab bug (critical)
+
+**Symptom:** in a real Roblox client the script loaded and drew the header, but the AURA tab was empty, and there was no aura, no sky planet, no rain — "no such features at all".
+
+**Cause:** `runExpansion(name)` looked every expansion up as `_G[name]`. In Roblox `_G` is a **shared table separate from the script's environment**, so `function initExpansion()` was never visible there. All 17 expansions reported `MISSING`, so every expansion-built feature silently disappeared. The local mock had `_G = env`, which hid the bug from every test.
+
+**Fix:**
+- `runExpansion` now receives each function directly (`runExpansion("initExpansion", initExpansion)`), so lookup happens in the correct scope.
+- The studio sandbox now models `_G` as a separate shared table, like Roblox.
+- `_G.BenchSelfCheck` publishes `{ aura, render, errors, version }`.
+- `tests/run_studio.lua` asserts `errors == 0`, `AURA children >= 100`, `RENDER children >= 150`, and `_G ~= env`.
+
+Verify in game — the console must print:
+
+```
+BENCH v3.3 self-check: AURA UI=125 | RENDER UI=206 | expansion errors=0
+```
+
+Any other numbers (especially `expansion errors=17` with a list of `MISSING` lines) means an old file is being executed.
+
 ### Fixed bugs that caused "still the same" (v3.3)
 
 - **Obfuscated build died on line 1.** `bench_ui_obf.lua` started with `if type(game) ~= "userdata" then return end` and the XOR routine called an undefined `_bx`, so the obf file exited silently and built no UI. Both fixed; obf now builds 8 pages / 471 buttons.
