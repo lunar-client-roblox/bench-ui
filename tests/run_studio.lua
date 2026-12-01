@@ -218,6 +218,60 @@ else
     end
 end
 
+-- The costumes/preview initialiser touches a lot of engine surface (WorldModel,
+-- ViewportFrame, humanoid rigs). On Delta X it threw, and because the AURA
+-- page contents and the expansion updater were installed INSIDE it, the result
+-- was: tabs drawn, AURA empty, zero effects in the world. It must now be
+-- isolated: if it dies, expansions still run and FX still spawn.
+print("")
+print("== cosmetics initialiser failure isolation ==")
+do
+    local src = io.open("bench_ui.lua"):read("*a")
+    local marker = "local function initCosmeticsAndMusic()\n"
+    local at = src:find(marker, 1, true)
+    check("initCosmeticsAndMusic is wrapped in pcall", at ~= nil
+        and src:find("pcall(initCosmeticsAndMusic)", 1, true) ~= nil)
+    check("expansions are invoked outside it",
+        src:find("benchRunExpansions()", 1, true) ~= nil
+            and src:find("function benchRunExpansions()", 1, true) ~= nil)
+
+    -- splice with plain find: the marker contains "()" which are magic in Lua
+    -- patterns, so string.gsub would silently match nothing.
+    local broken = src
+    if at then
+        broken = src:sub(1, at - 1)
+            .. marker
+            .. "    error('simulated WorldModel failure')\n"
+            .. src:sub(at + #marker)
+    end
+    local path = os.tmpname()
+    local fh = assert(io.open(path, "w"))
+    fh:write(broken)
+    fh:close()
+
+    local w5 = runtime.createWorld()
+    local rig5 = character.buildR6(w5, { origin = V3.new(0, 3, 0) })
+    w5:attachCharacter(rig5)
+    local env5 = runtime.env(w5)
+    local c5 = loadfile(path)
+    os.remove(path)
+    if not c5 then
+        check("broken build loads", false, "compile error")
+    else
+        setfenv(c5, env5)
+        local ok5, err5 = pcall(c5)
+        check("chunk survives a failed cosmetics init", ok5, ok5 and "" or tostring(err5))
+        for _ = 1, 6 do w5:step(1 / 60) end
+        local sc5 = (env5._G and env5._G.BenchSelfCheck) or {}
+        check("AURA still populated after init failure", (sc5.aura or -1) >= 100,
+            tostring(sc5.aura) .. " children")
+        check("expansions still loaded after init failure", (sc5.errors or -1) == 0,
+            tostring(sc5.errors) .. " errors")
+        check("FX still spawn after init failure", #w5:collectParts() >= 1000,
+            #w5:collectParts() .. " parts")
+    end
+end
+
 print("")
 if fails == 0 then
     print("STUDIO RESULT: ALL CHECKS PASSED")

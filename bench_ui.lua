@@ -436,7 +436,12 @@ local cosmeticRefresh = function() end
 local ytRefreshPlaylist = function() end
 local ytUpdateHub = function() end
 local applyHubPos = function() end
-local updateCosmetics = function() end
+local updateCosmetics = function(dt)
+    -- Even if the cosmetics initialiser failed, the expansion effects (aura,
+    -- weather, sky, fog) must keep ticking. updateExpansion is assigned by the
+    -- expansions themselves, so this safely no-ops when they failed to load.
+    if updateExpansion then pcall(updateExpansion, dt) end
+end
 local ui = {}
 
 --// settings backup
@@ -1054,7 +1059,7 @@ local subtitle = new("TextLabel", {
     TextSize = 10,
     TextColor3 = Theme.muted,
     TextXAlignment = Enum.TextXAlignment.Left,
-    Text = "aim · esp · sky · cosmetic · music · v3.4",
+    Text = "aim · esp · sky · cosmetic · music · v3.5",
     ZIndex = 23,
 }, header)
 tint(subtitle, "TextColor3", "muted")
@@ -1932,7 +1937,7 @@ addOrder(pages.info, new("TextLabel", {
     TextSize = 17,
     TextColor3 = Theme.text,
     TextXAlignment = Enum.TextXAlignment.Left,
-    Text = "BENCH v3.4",
+    Text = "BENCH v3.5",
 }, pages.info))
 
 note(pages.info,
@@ -1953,7 +1958,7 @@ buttonRow(pages.info, "UNLOAD", Color3.fromRGB(58, 26, 30), function()
     end
 end)
 
-note(pages.info, "v3.4 · 33k lines · 17 expansions · AURA + weather + FX · no key", 16)
+note(pages.info, "v3.5 · 33k lines · 17 expansions · AURA + weather + FX · no key", 16)
 
 --// COMBAT page
 section(pages.combat, "aimbot")
@@ -7417,11 +7422,20 @@ end
 
 --// cosmetic engine + music player
 local function initCosmeticsAndMusic()
+    -- Progress markers so a failure in this large initialiser says WHICH phase
+    -- died instead of only "somewhere in 2,600 lines". Read back from the
+    -- console line printed by the pcall wrapper at the bottom of the file.
+    local initPhase = "start"
+    local function phase(p)
+        initPhase = p
+        benchLastInitPhase = p
+    end
     local COS_KEYS = {
         "hat", "halo", "wizard", "wings", "dragonwings", "crown", "dragon",
         "firedragon", "trident", "thorhammer", "scythe", "orb", "cape",
         "starCrown", "energyOrb", "constellationAura", "neonHalo",
     }
+    phase("cosmetics folder")
     local cosFolder = new("Folder", { Name = "BenchCosmetics" }, fxFolder)
     local worldModels = {}
     local previewWorld = nil
@@ -8988,6 +9002,7 @@ local function initCosmeticsAndMusic()
     end
 
     -- thumbnail 3D cho tung card trong danh sach cosmetic
+    phase("thumbnails")
     ui.thumbBuilder = function(key, world)
         local build = builders[key]
         if not build then
@@ -9225,6 +9240,7 @@ local function initCosmeticsAndMusic()
         end
     end
 
+    phase("card refresh")
     cosmeticRefresh = function()
         for _, key in ipairs(COS_KEYS) do
             local cfg = Config.cosmetic[key]
@@ -9921,128 +9937,33 @@ local function initCosmeticsAndMusic()
         if updateExpansion then pcall(updateExpansion, dt) end
     end
 
-    setupPreview()
+    phase("preview setup")
+    -- ViewportFrame/WorldModel is the most engine-version-sensitive thing in the
+    -- whole script. If it is unsupported the cosmetic preview is unavailable,
+    -- but the catalogue and the 3D cards must still work and the panel must
+    -- still finish loading.
+    local okPreview, previewErr = pcall(setupPreview)
+    if not okPreview then
+        print("BENCH PREVIEW ERROR: " .. tostring(previewErr))
+        benchPreviewError = tostring(previewErr)
+    end
     track(LocalPlayer.CharacterAdded:Connect(function()
-        task.delay(0.8, setupPreview)
+        task.delay(0.8, function()
+            local ok2 = pcall(setupPreview)
+            if not ok2 and not benchPreviewError then
+                benchPreviewError = "re-setup failed"
+            end
+        end)
     end))
 
-    cosmeticRefresh()
-    -- run each expansion with a named error report instead of swallowing failures
-    -- NOTE: expansions are plain globals (`function initExpansion()`), so they
-    -- live in THIS chunk's environment -- NOT in _G. In Roblox _G is a separate
-    -- shared table, so `_G[name]` finds nothing and all 17 expansions used to
-    -- report MISSING: empty AURA tab, no aura / sky planet / rain at all.
-    -- Reference each function directly so lookup happens in the right scope.
-    local expansionErrors = {}
-    local function runExpansion(name, f)
-        if type(f) ~= "function" then
-            expansionErrors[#expansionErrors + 1] = name .. " MISSING"
-            return
-        end
-        local ok, err = pcall(f)
-        if not ok then
-            expansionErrors[#expansionErrors + 1] = name .. " -> " .. tostring(err)
-            print("BENCH EXPANSION ERROR in " .. name .. ": " .. tostring(err))
-        end
-    end
-    runExpansion("initExpansion", initExpansion)
-    runExpansion("initExpansion2", initExpansion2)
-    runExpansion("initExpansion3", initExpansion3)
-    runExpansion("initExpansion4", initExpansion4)
-    runExpansion("initExpansion5", initExpansion5)
-    runExpansion("initExpansion6", initExpansion6)
-    runExpansion("initExpansion7", initExpansion7)
-    runExpansion("initExpansion8", initExpansion8)
-    runExpansion("initExpansion9", initExpansion9)
-    runExpansion("initExpansion10", initExpansion10)
-    runExpansion("initExpansion11", initExpansion11)
-    runExpansion("initExpansion12", initExpansion12)
-    runExpansion("initExpansion13", initExpansion13)
-    runExpansion("initExpansion14", initExpansion14)
-    runExpansion("initExpansion15", initExpansion15)
-    runExpansion("initExpansion16", initExpansion16)
-    runExpansion("initExpansion17", initExpansion17)
-    if ui.refreshCosThumbs then
-        pcall(ui.refreshCosThumbs)
-    end
-    -- build self-check: makes a stale/partial file obvious in the executor console
-    local auraKidCount = 0
-    local renderKidCount = 0
-    if pages then
-        if pages.aura then auraKidCount = #pages.aura:GetChildren() end
-        if pages.render then renderKidCount = #pages.render:GetChildren() end
-    end
-    print("BENCH v3.4 self-check: AURA UI=" .. auraKidCount .. " | RENDER UI=" .. renderKidCount
-        .. " | expansion errors=" .. tostring(#expansionErrors))
-    if #expansionErrors > 0 then
-        print("BENCH EXPANSION ERRORS (" .. tostring(#expansionErrors) .. "):")
-        for _, e in ipairs(expansionErrors) do print("  - " .. e) end
-    end
-    -- publish the counts to the shared table so external checks (and other
-    -- scripts) can assert the build is complete without scraping the console
-    _G.BenchSelfCheck = {
-        aura = auraKidCount, render = renderKidCount, errors = #expansionErrors,
-        errorList = expansionErrors, version = "3.4",
-    }
-    -- if an expansion aborted halfway, rebuild the AURA page on demand so it is never blank
-    if auraKidCount < 10 and pages and pages.aura then
-        local ok, err = pcall(function()
-            if initExpansion then initExpansion() end
-        end)
-        local rebuilt = #pages.aura:GetChildren()
-        _G.BenchSelfCheck.aura = rebuilt
-        print("BENCH RECOVERY: rebuild AURA page -> " .. (ok and "ok" or "failed")
-            .. " (" .. tostring(rebuilt) .. " children)")
-        if not ok then
-            _G.BenchPageError("aura", err)
-        end
-    end
-    -- Last-resort fallback: whatever happens above, never ship an empty tab.
-    -- A blank tab is indistinguishable from "the feature does not exist", which
-    -- is exactly how the v3.3 empty-AURA bug was misread for several builds.
-    if pages and pages.aura and #pages.aura:GetChildren() < 3 then
-        local okFallback, fallbackErr = pcall(function()
-            section(pages.aura, "aura")
-            toggleRow(pages.aura, "Aura enable", Config.aura and Config.aura.enabled or false,
-                function(v)
-                    if Config.aura then Config.aura.enabled = v end
-                end)
-            note(pages.aura,
-                "Aura catalogue failed to load. The toggle above still works. "
-                .. "See the BUILD ERROR banner for the exact reason.", 44)
-        end)
-        if not okFallback then
-            _G.BenchPageError("aura", fallbackErr)
-        end
-        _G.BenchSelfCheck.aura = #pages.aura:GetChildren()
-        print("BENCH FALLBACK: AURA tab had no children, inserted minimal controls ("
-            .. tostring(_G.BenchSelfCheck.aura) .. " children)")
-    end
-    -- Layout diagnostic. Children can exist and still be invisible: a 0-sized
-    -- canvas, a UIListLayout that never ran, or a hidden parent all look
-    -- identical to "the tab is empty". Report the numbers that separate them.
-    if pages and pages.aura then
-        local p = pages.aura
-        local abs = p.AbsoluteSize
-        local canvas = p.CanvasSize
-        local kids = #p:GetChildren()
-        local firstKid = p:GetChildren()[1]
-        local firstAbs = firstKid and firstKid.AbsoluteSize or nil
-        print("BENCH v3.4 layout: AURA kids=" .. tostring(kids)
-            .. " pageAbs=" .. tostring(abs and (math.floor(abs.X) .. "x" .. math.floor(abs.Y)))
-            .. " canvasY=" .. tostring(canvas and canvas.Y and canvas.Y.Offset)
-            .. " firstKidAbs="
-            .. tostring(firstAbs and (math.floor(firstAbs.X) .. "x" .. math.floor(firstAbs.Y)))
-            .. " visible=" .. tostring(p.Visible))
-        _G.BenchSelfCheck.auraLayout = {
-            kids = kids,
-            pageW = abs and abs.X or 0,
-            pageH = abs and abs.Y or 0,
-            canvasH = canvas and canvas.Y and canvas.Y.Offset or 0,
-            firstKidH = firstAbs and firstAbs.Y or 0,
-        }
+    phase("card refresh")
+    local okCards, cardsErr = pcall(cosmeticRefresh)
+    if not okCards then
+        print("BENCH CARDS ERROR: " .. tostring(cardsErr))
+        benchCardsError = tostring(cardsErr)
     end
 
+    phase("music hub")
     hubSound = new("Sound", {
         Name = "BenchMusicSound",
         Volume = math.clamp(Config.yt.volume / 100, 0, 1),
@@ -10248,7 +10169,7 @@ if getgenv then
 --// extra features and configs
 -- Added for 10k+ line milestone
 local MILESTONE = true
-print("Bench UI v3.4: 33k+ lines, 17 expansions, AURA UI + weather + FX (milestone=" .. tostring(MILESTONE) .. ")")
+print("Bench UI v3.5: 33k+ lines, 17 expansions, AURA UI + weather + FX (milestone=" .. tostring(MILESTONE) .. ")")
 
 -- Extra config fields
 Config.misc.moonPhase = 0
@@ -33194,7 +33115,153 @@ end
     print("Expansion 17 loaded: 50 premium auras V2, Saturn orb V3, sky planet, rain streaks, weather shader V3, MC fog V3")
 end
 
-initCosmeticsAndMusic()
+function benchRunExpansions()
+-- run each expansion with a named error report instead of swallowing failures
+-- NOTE: expansions are plain globals (`function initExpansion()`), so they
+-- live in THIS chunk's environment -- NOT in _G. In Roblox _G is a separate
+-- shared table, so `_G[name]` finds nothing and all 17 expansions used to
+-- report MISSING: empty AURA tab, no aura / sky planet / rain at all.
+-- Reference each function directly so lookup happens in the right scope.
+local expansionErrors = {}
+local function runExpansion(name, f)
+    if type(f) ~= "function" then
+        expansionErrors[#expansionErrors + 1] = name .. " MISSING"
+        return
+    end
+    local ok, err = pcall(f)
+    if not ok then
+        expansionErrors[#expansionErrors + 1] = name .. " -> " .. tostring(err)
+        print("BENCH EXPANSION ERROR in " .. name .. ": " .. tostring(err))
+    end
+end
+runExpansion("initExpansion", initExpansion)
+runExpansion("initExpansion2", initExpansion2)
+runExpansion("initExpansion3", initExpansion3)
+runExpansion("initExpansion4", initExpansion4)
+runExpansion("initExpansion5", initExpansion5)
+runExpansion("initExpansion6", initExpansion6)
+runExpansion("initExpansion7", initExpansion7)
+runExpansion("initExpansion8", initExpansion8)
+runExpansion("initExpansion9", initExpansion9)
+runExpansion("initExpansion10", initExpansion10)
+runExpansion("initExpansion11", initExpansion11)
+runExpansion("initExpansion12", initExpansion12)
+runExpansion("initExpansion13", initExpansion13)
+runExpansion("initExpansion14", initExpansion14)
+runExpansion("initExpansion15", initExpansion15)
+runExpansion("initExpansion16", initExpansion16)
+runExpansion("initExpansion17", initExpansion17)
+if ui.refreshCosThumbs then
+    pcall(ui.refreshCosThumbs)
+end
+-- build self-check: makes a stale/partial file obvious in the executor console
+local auraKidCount = 0
+local renderKidCount = 0
+if pages then
+    if pages.aura then auraKidCount = #pages.aura:GetChildren() end
+    if pages.render then renderKidCount = #pages.render:GetChildren() end
+end
+print("BENCH v3.5 self-check: AURA UI=" .. auraKidCount .. " | RENDER UI=" .. renderKidCount
+    .. " | expansion errors=" .. tostring(#expansionErrors))
+if #expansionErrors > 0 then
+    print("BENCH EXPANSION ERRORS (" .. tostring(#expansionErrors) .. "):")
+    for _, e in ipairs(expansionErrors) do print("  - " .. e) end
+end
+-- publish the counts to the shared table so external checks (and other
+-- scripts) can assert the build is complete without scraping the console
+_G.BenchSelfCheck = {
+    aura = auraKidCount, render = renderKidCount, errors = #expansionErrors,
+    errorList = expansionErrors, version = "3.5",
+}
+-- if an expansion aborted halfway, rebuild the AURA page on demand so it is never blank
+if auraKidCount < 10 and pages and pages.aura then
+    local ok, err = pcall(function()
+        if initExpansion then initExpansion() end
+    end)
+    local rebuilt = #pages.aura:GetChildren()
+    _G.BenchSelfCheck.aura = rebuilt
+    print("BENCH RECOVERY: rebuild AURA page -> " .. (ok and "ok" or "failed")
+        .. " (" .. tostring(rebuilt) .. " children)")
+    if not ok then
+        _G.BenchPageError("aura", err)
+    end
+end
+-- Last-resort fallback: whatever happens above, never ship an empty tab.
+-- A blank tab is indistinguishable from "the feature does not exist", which
+-- is exactly how the v3.3 empty-AURA bug was misread for several builds.
+if pages and pages.aura and #pages.aura:GetChildren() < 3 then
+    local okFallback, fallbackErr = pcall(function()
+        section(pages.aura, "aura")
+        toggleRow(pages.aura, "Aura enable", Config.aura and Config.aura.enabled or false,
+            function(v)
+                if Config.aura then Config.aura.enabled = v end
+            end)
+        note(pages.aura,
+            "Aura catalogue failed to load. The toggle above still works. "
+            .. "See the BUILD ERROR banner for the exact reason.", 44)
+    end)
+    if not okFallback then
+        _G.BenchPageError("aura", fallbackErr)
+    end
+    _G.BenchSelfCheck.aura = #pages.aura:GetChildren()
+    print("BENCH FALLBACK: AURA tab had no children, inserted minimal controls ("
+        .. tostring(_G.BenchSelfCheck.aura) .. " children)")
+end
+-- Layout diagnostic. Children can exist and still be invisible: a 0-sized
+-- canvas, a UIListLayout that never ran, or a hidden parent all look
+-- identical to "the tab is empty". Report the numbers that separate them.
+if pages and pages.aura then
+    local p = pages.aura
+    local abs = p.AbsoluteSize
+    local canvas = p.CanvasSize
+    local kids = #p:GetChildren()
+    local firstKid = p:GetChildren()[1]
+    local firstAbs = firstKid and firstKid.AbsoluteSize or nil
+    print("BENCH v3.5 layout: AURA kids=" .. tostring(kids)
+        .. " pageAbs=" .. tostring(abs and (math.floor(abs.X) .. "x" .. math.floor(abs.Y)))
+        .. " canvasY=" .. tostring(canvas and canvas.Y and canvas.Y.Offset)
+        .. " firstKidAbs="
+        .. tostring(firstAbs and (math.floor(firstAbs.X) .. "x" .. math.floor(firstAbs.Y)))
+        .. " visible=" .. tostring(p.Visible))
+    _G.BenchSelfCheck.auraLayout = {
+        kids = kids,
+        pageW = abs and abs.X or 0,
+        pageH = abs and abs.Y or 0,
+        canvasH = canvas and canvas.Y and canvas.Y.Offset or 0,
+        firstKidH = firstAbs and firstAbs.Y or 0,
+    }
+end
+end
+
+-- The cosmetics/preview initialiser is large and touches a lot of engine
+-- surface (WorldModel, ViewportFrame, humanoid rigs). It must never be able to
+-- take the AURA catalogue or the weather/aura effects down with it: that is
+-- exactly what produced "tabs draw, AURA empty, no rain anywhere". Run it
+-- defensively, then always run the expansions.
+local okInit, initErr = pcall(initCosmeticsAndMusic)
+if not okInit then
+    local where = tostring(benchLastInitPhase or "unknown")
+    print("BENCH INIT ERROR at phase '" .. where .. "': " .. tostring(initErr))
+    getgenv().BenchInitError = where .. " -> " .. tostring(initErr)
+    -- show it in the tab it broke instead of leaving a blank area
+    if pages and pages.cosmetic then
+        pcall(function()
+            section(pages.cosmetic, "cosmetic studio")
+            note(pages.cosmetic,
+                "Cosmetic studio failed to load at phase '" .. where .. "': "
+                .. tostring(initErr), 58)
+        end)
+    end
+end
+if benchPreviewError and pages and pages.cosmetic then
+    pcall(function()
+        note(pages.cosmetic,
+            "3D preview unavailable on this executor ("
+            .. tostring(benchPreviewError)
+            .. "). Cosmetics can still be enabled; only the preview is missing.", 58)
+    end)
+end
+benchRunExpansions()
 
 
 

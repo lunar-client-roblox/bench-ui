@@ -57,6 +57,57 @@ The old ~15k-line build has an **empty AURA tab** and its RENDER tab stops at `O
 
 If the AURA tab is still empty, delete the old downloaded file and re-copy the raw `bench_ui.lua` from `master` (add `?v=3.2` to the URL to bust CDN cache).
 
+### v3.5 — the initialiser that took everything down with it
+
+Your screenshot showed the panel open on **AURA**, subtitle reading **· v3.4**,
+so the right file was running — and the tab was *still* empty. There was no
+rain, no aura, nothing in the world either. That combination is the clue.
+
+The panel and the tab bar are built early. But **the AURA page contents and
+every effect updater were installed inside `initCosmeticsAndMusic()`**, a
+2,600-line function that builds the preview character, clones the player,
+touches `WorldModel`/`ViewportFrame`, and wires the music hub. It was called as
+a bare statement at the very end of the file:
+
+```lua
+initCosmeticsAndMusic()   -- if this throws, the chunk stops here
+```
+
+Roblox does not wrap a chunk in a pcall. So one throw anywhere inside that
+function — an unsupported `ViewportFrame` on a mobile executor, a cloned
+Humanoid, a `WorldModel` property — aborted the whole chunk *after* the panel
+was drawn. Result: tabs visible, AURA blank, no effects. Exactly the screenshot.
+
+Proof, with the failure simulated:
+
+| build | chunk | AURA | FX parts |
+|---|---|---|---|
+| v3.4 | dies | `nil` | 20 (character only) |
+| v3.5 | survives | 125 | 1411 |
+
+Fixes:
+
+1. **`benchRunExpansions()` is now its own function, called unconditionally**
+   after the initialiser, so a cosmetics failure can never take the catalogue
+   or the effects with it.
+2. **The initialiser runs under `pcall`** and reports the phase it died in:
+   `BENCH INIT ERROR at phase 'preview setup': ...`
+3. **The two most engine-sensitive phases are individually guarded** — the 3D
+   preview (`ViewportFrame`/`WorldModel`) and the card refresh. If the preview
+   is unsupported you get cosmetics without a preview, not a dead panel.
+4. **`updateCosmetics` always ticks the expansions**, so aura/weather/sky/fog
+   keep animating even if the cosmetics half failed.
+
+Verify in game — the console must print:
+
+```
+BENCH v3.5 self-check: AURA UI=125 | RENDER UI=206 | expansion errors=0
+BENCH v3.5 layout: AURA kids=125 ...
+```
+
+If you instead see `BENCH INIT ERROR at phase '...'`, that line names the exact
+feature the executor does not support, and everything else still works.
+
 ### v3.4 — three separate reasons a tab can look empty
 
 The v3.3 `_G` fix was real, but it was not the only defect. Three independent
