@@ -57,6 +57,44 @@ The old ~15k-line build has an **empty AURA tab** and its RENDER tab stops at `O
 
 If the AURA tab is still empty, delete the old downloaded file and re-copy the raw `bench_ui.lua` from `master` (add `?v=3.2` to the URL to bust CDN cache).
 
+### v3.4 — three separate reasons a tab can look empty
+
+The v3.3 `_G` fix was real, but it was not the only defect. Three independent
+bugs each produce the same symptom: the panel opens, the tab is blank.
+
+**1. The AURA category row could not fit five buttons.** The cosmetic category
+row hard-coded `Size = UDim2.new(0.25, -3, 1, 0)` for each button. That is four
+buttons across a parent; the fifth (`AURA`) was pushed past the right edge and
+became unreachable. Width is now `1 / #COS_CATS`.
+
+**2. A failed expansion emptied its tab silently.** AURA's UI is created inside
+`initExpansion`, which was invoked through a bare `pcall`. Any error in those
+1200 lines left the tab with zero children and no message anywhere — the exact
+"the feature does not exist" symptom. Now:
+- `benchPageError` prints the failure and draws a red **BUILD ERROR** banner
+  directly inside the affected tab.
+- If AURA somehow still ends up with fewer than 3 children, a minimal fallback
+  (an enable toggle plus an explanation) is inserted, so the tab is never blank.
+
+**3. One broken expansion broke others.** `Config.weather` and `Config.worldFog`
+were created *inside* `initExpansion`. When that expansion died, `initExpansion4`
+and `initExpansion17` then died on `Config.weather == nil` — one root cause,
+three damaged tabs. Those defaults now live before any expansion runs.
+
+Verify in game. The console must print:
+
+```
+BENCH v3.4 self-check: AURA UI=125 | RENDER UI=206 | expansion errors=0
+BENCH v3.4 layout: AURA kids=125 pageAbs=... canvasY=... firstKidAbs=... visible=false
+```
+
+`visible=false` is expected until you open the tab. If `kids` is high but
+`firstKidAbs` reports a zero height, the problem is layout, not data — and the
+numbers now say which.
+
+The header reads **BENCH v3.4** and the subtitle ends with **· v3.4**. If yours
+shows `v3.3` or no version at all, an old file is cached.
+
 ### v3.36 — the empty AURA tab bug (critical)
 
 **Symptom:** in a real Roblox client the script loaded and drew the header, but the AURA tab was empty, and there was no aura, no sky planet, no rain — "no such features at all".

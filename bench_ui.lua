@@ -1054,7 +1054,7 @@ local subtitle = new("TextLabel", {
     TextSize = 10,
     TextColor3 = Theme.muted,
     TextXAlignment = Enum.TextXAlignment.Left,
-    Text = "aim · esp · sky · cosmetic · music · v3.3",
+    Text = "aim · esp · sky · cosmetic · music · v3.4",
     ZIndex = 23,
 }, header)
 tint(subtitle, "TextColor3", "muted")
@@ -1828,6 +1828,41 @@ local tabButtons = {}
 local pages = {}
 local activeTab = "info"
 
+-- Every tab page gets an error sink. Expansions used to be wrapped in a bare
+-- pcall(): one bad property anywhere in a 1200-line expansion left the tab
+-- silently empty with no clue why. Now a failure is printed INTO the page, so
+-- a half-built tab is impossible to mistake for "the feature does not exist".
+benchPageErrorSink = {}
+function benchPageError(key, err)
+    print("BENCH PAGE ERROR in tab '" .. tostring(key) .. "': " .. tostring(err))
+    local page = pages[key]
+    if not page then
+        return
+    end
+    local sink = benchPageErrorSink[page]
+    if not sink or not sink.Parent then
+        sink = new("TextLabel", {
+            Size = UDim2.new(1, 0, 0, 74),
+            BackgroundColor3 = Color3.fromRGB(70, 22, 28),
+            BackgroundTransparency = 0.15,
+            BorderSizePixel = 0,
+            Font = Enum.Font.SourceSans,
+            TextSize = 11,
+            TextColor3 = Color3.fromRGB(255, 190, 190),
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextYAlignment = Enum.TextYAlignment.Top,
+            TextWrapped = true,
+            Text = "",
+        }, page)
+        benchPageErrorSink[page] = sink
+    end
+    sink.Text = "BUILD ERROR (" .. tostring(key) .. "): "
+        .. tostring(err)
+        .. "\nFeatures in this section did not finish loading. "
+        .. "Copy this line into an issue report."
+end
+_G.BenchPageError = benchPageError
+
 local function makePage()
     local page = new("ScrollingFrame", {
         Size = UDim2.fromScale(1, 1),
@@ -1897,7 +1932,7 @@ addOrder(pages.info, new("TextLabel", {
     TextSize = 17,
     TextColor3 = Theme.text,
     TextXAlignment = Enum.TextXAlignment.Left,
-    Text = "BENCH v3",
+    Text = "BENCH v3.4",
 }, pages.info))
 
 note(pages.info,
@@ -1918,7 +1953,7 @@ buttonRow(pages.info, "UNLOAD", Color3.fromRGB(58, 26, 30), function()
     end
 end)
 
-note(pages.info, "v3.3 · 33k lines · 17 expansions · AURA + weather + FX · no key", 16)
+note(pages.info, "v3.4 · 33k lines · 17 expansions · AURA + weather + FX · no key", 16)
 
 --// COMBAT page
 section(pages.combat, "aimbot")
@@ -2614,9 +2649,13 @@ local function setCosCat(key)
     refreshCosThumbs()
 end
 
+-- Width is derived from the number of categories. Hard-coding 0.25 fitted 4
+-- buttons only, so adding the 5th (AURA) pushed it past the parent and made the
+-- last category unreachable on screen.
+local cosTabW = 1 / math.max(#COS_CATS, 1)
 for i, cat in ipairs(COS_CATS) do
     local b = new("TextButton", {
-        Size = UDim2.new(0.25, -3, 1, 0),
+        Size = UDim2.new(cosTabW, -3, 1, 0),
         BackgroundColor3 = Theme.bg,
         BackgroundTransparency = 0.45,
         AutoButtonColor = false,
@@ -9933,7 +9972,7 @@ local function initCosmeticsAndMusic()
         if pages.aura then auraKidCount = #pages.aura:GetChildren() end
         if pages.render then renderKidCount = #pages.render:GetChildren() end
     end
-    print("BENCH v3.3 self-check: AURA UI=" .. auraKidCount .. " | RENDER UI=" .. renderKidCount
+    print("BENCH v3.4 self-check: AURA UI=" .. auraKidCount .. " | RENDER UI=" .. renderKidCount
         .. " | expansion errors=" .. tostring(#expansionErrors))
     if #expansionErrors > 0 then
         print("BENCH EXPANSION ERRORS (" .. tostring(#expansionErrors) .. "):")
@@ -9943,17 +9982,65 @@ local function initCosmeticsAndMusic()
     -- scripts) can assert the build is complete without scraping the console
     _G.BenchSelfCheck = {
         aura = auraKidCount, render = renderKidCount, errors = #expansionErrors,
-        errorList = expansionErrors, version = "3.3",
+        errorList = expansionErrors, version = "3.4",
     }
     -- if an expansion aborted halfway, rebuild the AURA page on demand so it is never blank
     if auraKidCount < 10 and pages and pages.aura then
-        local ok = pcall(function()
+        local ok, err = pcall(function()
             if initExpansion then initExpansion() end
         end)
         local rebuilt = #pages.aura:GetChildren()
         _G.BenchSelfCheck.aura = rebuilt
         print("BENCH RECOVERY: rebuild AURA page -> " .. (ok and "ok" or "failed")
             .. " (" .. tostring(rebuilt) .. " children)")
+        if not ok then
+            _G.BenchPageError("aura", err)
+        end
+    end
+    -- Last-resort fallback: whatever happens above, never ship an empty tab.
+    -- A blank tab is indistinguishable from "the feature does not exist", which
+    -- is exactly how the v3.3 empty-AURA bug was misread for several builds.
+    if pages and pages.aura and #pages.aura:GetChildren() < 3 then
+        local okFallback, fallbackErr = pcall(function()
+            section(pages.aura, "aura")
+            toggleRow(pages.aura, "Aura enable", Config.aura and Config.aura.enabled or false,
+                function(v)
+                    if Config.aura then Config.aura.enabled = v end
+                end)
+            note(pages.aura,
+                "Aura catalogue failed to load. The toggle above still works. "
+                .. "See the BUILD ERROR banner for the exact reason.", 44)
+        end)
+        if not okFallback then
+            _G.BenchPageError("aura", fallbackErr)
+        end
+        _G.BenchSelfCheck.aura = #pages.aura:GetChildren()
+        print("BENCH FALLBACK: AURA tab had no children, inserted minimal controls ("
+            .. tostring(_G.BenchSelfCheck.aura) .. " children)")
+    end
+    -- Layout diagnostic. Children can exist and still be invisible: a 0-sized
+    -- canvas, a UIListLayout that never ran, or a hidden parent all look
+    -- identical to "the tab is empty". Report the numbers that separate them.
+    if pages and pages.aura then
+        local p = pages.aura
+        local abs = p.AbsoluteSize
+        local canvas = p.CanvasSize
+        local kids = #p:GetChildren()
+        local firstKid = p:GetChildren()[1]
+        local firstAbs = firstKid and firstKid.AbsoluteSize or nil
+        print("BENCH v3.4 layout: AURA kids=" .. tostring(kids)
+            .. " pageAbs=" .. tostring(abs and (math.floor(abs.X) .. "x" .. math.floor(abs.Y)))
+            .. " canvasY=" .. tostring(canvas and canvas.Y and canvas.Y.Offset)
+            .. " firstKidAbs="
+            .. tostring(firstAbs and (math.floor(firstAbs.X) .. "x" .. math.floor(firstAbs.Y)))
+            .. " visible=" .. tostring(p.Visible))
+        _G.BenchSelfCheck.auraLayout = {
+            kids = kids,
+            pageW = abs and abs.X or 0,
+            pageH = abs and abs.Y or 0,
+            canvasH = canvas and canvas.Y and canvas.Y.Offset or 0,
+            firstKidH = firstAbs and firstAbs.Y or 0,
+        }
     end
 
     hubSound = new("Sound", {
@@ -10161,7 +10248,7 @@ if getgenv then
 --// extra features and configs
 -- Added for 10k+ line milestone
 local MILESTONE = true
-print("Bench UI v3.3: 33k+ lines, 17 expansions, AURA UI + weather + FX (milestone=" .. tostring(MILESTONE) .. ")")
+print("Bench UI v3.4: 33k+ lines, 17 expansions, AURA UI + weather + FX (milestone=" .. tostring(MILESTONE) .. ")")
 
 -- Extra config fields
 Config.misc.moonPhase = 0
@@ -10176,11 +10263,10 @@ note(pages.gui,
     "Keep playing and enjoy the features!", 58)
 
 
-function initExpansion()
---// ============================================================
---// EXPANSION: AURA CATALOG + WEATHER + WORLD FOG + ORB V2
---// ============================================================
-
+-- Expansion config defaults live HERE, before any expansion runs, so a failure
+-- in one expansion can never leave Config.weather/worldFog nil for the others.
+-- This used to chain: initExpansion died -> Config.weather stayed nil ->
+-- initExpansion4 and initExpansion17 both died too -> three broken tabs.
 Config.aura = Config.aura or {
     enabled = false,
     selected = 1,
@@ -10215,6 +10301,38 @@ Config.worldFog = Config.worldFog or {
     start = 20,
     minecraft = true,
     haze = 0.5,
+}
+
+function initExpansion()
+--// ============================================================
+--// EXPANSION: AURA CATALOG + WEATHER + WORLD FOG + ORB V2
+--// ============================================================
+
+Config.aura = Config.aura or {
+    enabled = false,
+    selected = 1,
+    size = 1,
+    spin = 60,
+    colorOverride = false,
+    color = Color3.fromRGB(120, 200, 255),
+    rainbow = false,
+    particles = true,
+    beams = true,
+    rings = true,
+    trail = true,
+    glow = true,
+    pulse = true,
+}
+Config.weather = Config.weather or {
+    enabled = true, -- SHOWCASE ON: rain visible immediately when script loads
+    type = 1,
+    intensity = 1,
+    direction = 0,
+    color = Color3.fromRGB(180, 200, 255),
+    speed = 1,
+    wetGloss = 0.6,
+    size = 1,
+    streakCount = 90,
 }
 
 local AURA_DEFS = {}

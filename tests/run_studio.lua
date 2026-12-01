@@ -177,6 +177,15 @@ else
     check("AURA tab populated by expansions", auraKids >= 100, auraKids .. " children")
     check("RENDER tab populated by expansions", renderKids >= 150, renderKids .. " children")
 
+    -- A tab can be full of children and still show nothing: the cosmetic
+    -- category row hard-coded 0.25 per button, so adding the 5th category
+    -- pushed it outside the parent and the AURA category was unreachable.
+    local src = io.open("bench_ui.lua"):read("*a")
+    check("cosmetic categories size from count, not a fixed 0.25",
+        not src:find("Size = UDim2.new(0%.25, %-3, 1, 0)", 1)
+            and src:find("cosTabW", 1, true) ~= nil,
+        "cosTabW derived from #COS_CATS")
+
     -- rain must actually be animating in 3D, not parked at spawn
     local yBefore, yAfter, n = 0, 0, 0
     for _, p in ipairs(parts) do
