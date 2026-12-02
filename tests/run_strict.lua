@@ -87,8 +87,17 @@ local fails = M.strictSummary()
 print(string.format("clicked %d buttons, frame errors %d, click errors %d", clicked, frameErrors, clickErrors))
 print("STRICT FAIL COUNT: " .. #fails)
 for _, f in ipairs(fails) do
-    print(string.format("  STRICT: %s.%s (%s) @ %s",
-        f.class, f.member, f.readonly and "read-only" or "no such member", f.where))
+    local why
+    if f.badType then
+        why = f.badType .. " expected, got " .. tostring(f.gotType)
+    elseif f.read and f.readonly then
+        why = "no such member (read)"
+    elseif f.readonly then
+        why = "read-only"
+    else
+        why = "no such member"
+    end
+    print(string.format("  STRICT: %s.%s (%s) @ %s", f.class, f.member, why, f.where))
 end
 
 local sc = env.BenchSelfCheck

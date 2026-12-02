@@ -20,3 +20,4 @@ Thumbs.db
 *.swp
 *.tmp
 *.log
+tests/_bench_src.lua

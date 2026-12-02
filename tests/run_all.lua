@@ -1,26 +1,41 @@
 -- Run every suite in order and report a single verdict.
 -- Usage: luajit tests/run_all.lua
-local suites = {
-    { name = "strict",     cmd = "luajit tests/run_strict.lua bench_ui.lua" },
-    { name = "tab_sim",    cmd = "luajit tests/run_tab_sim.lua" },
-    { name = "ui_check",   cmd = "luajit tests/run_ui_check.lua" },
-    { name = "visual",     cmd = "luajit tests/run_visual_objs.lua" },
-    { name = "studio",     cmd = "luajit tests/run_studio.lua" },
-    { name = "obf",        cmd = "luajit tests/run_obf.lua" },
-    { name = "obf_bytes",  cmd = "luajit tests/verify_obf.lua bench_ui.lua bench_ui_obf.lua" },
-    { name = "neg_ctrl",   cmd = "luajit tests/_neg_control.lua" },
-}
-
-local failed = 0
-for _, s in ipairs(suites) do
-    local ok = os.execute(s.cmd .. " >/dev/null 2>&1")
-    -- os.execute returns true/nil in 5.1, or an exit code in 5.2+
-    if ok == nil or ok == false or ok == 1 or ok == 256 then
-        print(string.format("%-10s FAIL", s.name))
-        failed = failed + 1
-    else
-        print(string.format("%-10s PASS", s.name))
-    end
+local function run(cmd)
+    local ok = os.execute(cmd)
+    -- Lua 5.1 returns true/nil; 5.2+ returns an exit code.
+    return not (ok == nil or ok == false or ok == 1 or ok == 256)
 end
-print(failed == 0 and "ALL SUITES PASS" or ("FAILED SUITES: " .. failed))
-os.exit(failed == 0 and 0 or 1)
+
+local fails = 0
+local function check(name, cmd)
+    local ok = run(cmd)
+    print(string.format("%-10s %s", name, ok and "PASS" or "FAIL"))
+    if not ok then fails = fails + 1 end
+end
+
+-- The Luau harness cannot read files, so bench_ui.lua is wrapped as a module
+-- that returns its source. Regenerate it every run so it can never go stale.
+local regenerated = run("python3 tools/make_luau_fixture.py bench_ui.lua tests/_bench_src.lua >/dev/null 2>&1")
+if not regenerated then
+    print("warning: could not regenerate tests/_bench_src.lua (need python3)")
+end
+
+check("strict",   "luajit tests/run_strict.lua bench_ui.lua >/dev/null 2>&1")
+check("neg_ctrl", "luajit tests/_neg_control.lua >/dev/null 2>&1")
+check("tab_sim",  "luajit tests/run_tab_sim.lua >/dev/null 2>&1")
+check("ui_check", "luajit tests/run_ui_check.lua >/dev/null 2>&1")
+check("visual",   "luajit tests/run_visual_objs.lua >/dev/null 2>&1")
+check("studio",   "luajit tests/run_studio.lua >/dev/null 2>&1")
+check("obf",      "luajit tests/run_obf.lua >/dev/null 2>&1")
+check("obf_bytes","luajit tests/verify_obf.lua bench_ui.lua bench_ui_obf.lua >/dev/null 2>&1")
+
+-- Real-Luau pass: only when a luau binary is available.
+local luau = os.getenv("LUAU") or "luau"
+if regenerated and run(luau .. " --help >/dev/null 2>&1") then
+    check("luau", luau .. " tests/run_luau.luau >/dev/null 2>&1")
+else
+    print("luau       SKIP (no luau binary; set LUAU=/path/to/luau)")
+end
+
+print(fails == 0 and "ALL SUITES PASS" or ("FAILED SUITES: " .. fails))
+os.exit(fails == 0 and 0 or 1)

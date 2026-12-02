@@ -362,6 +362,27 @@ moves:
 python3 tools/gen_api_props.py apidump.json > tests/api_dump_props.lua
 ```
 
+The strict mock checks three ways a real client fails hard, all of which a
+permissive mock happily accepts:
+
+| check | message you would see in game |
+|---|---|
+| member exists | `Stroke is not a valid member of Frame` |
+| member is writable | `Unable to assign property TextBounds` |
+| value has the right type | `Unable to assign property Size. UDim2 expected, got Vector3` |
+
+`tests/run_luau.luau` runs the same script on the **real Luau VM** (the
+compiler Roblox uses, built from source) instead of luajit, because luajit
+accepts a few constructs Luau rejects. It needs a `luau` binary on `PATH` or in
+`LUAU`; `tests/run_all.lua` regenerates the source fixture and runs it
+automatically when one is available:
+
+```bash
+luajit tests/run_all.lua                                  # every suite
+LUAU=/path/to/luau luajit tests/run_all.lua                # ...plus the Luau pass
+python3 tools/make_luau_fixture.py bench_ui.lua tests/_bench_src.lua
+```
+
 All 17 `initExpansionN()` calls return `true` with no errors under the mock runtime.
 
 ## Showcase defaults

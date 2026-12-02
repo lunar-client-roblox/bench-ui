@@ -3,16 +3,55 @@
 
 local M = {}
 
+-- The sandbox host may hand out a read-only `_G` (Luau's CLI does). The mock
+-- always installs its globals into `G`, which is `_G` when it is writable and a
+-- plain table otherwise; the Luau harness then setfenv()s the target chunk to
+-- it. `M.globals` exposes it so every harness can agree on one environment.
+local G
+do
+    local ok = pcall(function() _G.__benchProbe = true end)
+    if ok then
+        _G.__benchProbe = nil
+        G = _G
+    else
+        G = {}
+    end
+end
+M.globals = G
+
 ------------------------------------------------------------------
 -- math helpers
 ------------------------------------------------------------------
-math.clamp = function(v, lo, hi)
+-- Luau's CLI sandbox hands out a read-only `math`, so assign defensively:
+-- writing directly would abort the whole module before any test runs.
+local function addMath(name, fn)
+    if not math[name] then
+        local ok = pcall(function() math[name] = fn end)
+        if not ok then
+            -- readonly table: expose through a wrapper only when missing
+            _G["__benchMath" .. name] = fn
+        end
+    end
+end
+addMath("clamp", function(v, lo, hi)
     if v < lo then return lo end
     if v > hi then return hi end
     return v
-end
-math.round = function(v) return math.floor(v + 0.5) end
-math.sign = function(v) return v < 0 and -1 or (v > 0 and 1 or 0) end
+end)
+addMath("round", function(v) return math.floor(v + 0.5) end)
+addMath("sign", function(v) return v < 0 and -1 or (v > 0 and 1 or 0) end)
+
+-- If math was readonly, we cannot patch it in place; provide the helpers on the
+-- sandbox env instead (set by M.install via setfenv on the target chunk).
+M.mathHelpers = {
+    clamp = function(v, lo, hi)
+        if v < lo then return lo end
+        if v > hi then return hi end
+        return v
+    end,
+    round = function(v) return math.floor(v + 0.5) end,
+    sign = function(v) return v < 0 and -1 or (v > 0 and 1 or 0) end,
+}
 
 local function isV2(v) return getmetatable(v) == M.V2mt end
 local function isV3(v) return getmetatable(v) == M.V3mt end
@@ -387,7 +426,7 @@ local function classMembers(cls)
         memberCache[cls] = cached
         return cached
     end
-    local writable, readonly, any = {}, {}, {}
+    local writable, readonly, any, types = {}, {}, {}, {}
     local decided, seen = {}, {}
     local name = cls
     while name and not seen[name] do
@@ -412,13 +451,23 @@ local function classMembers(cls)
                 end
             end
         end
+        local ty = dump.types and dump.types[name]
+        if ty then
+            -- subclass declarations win; only fill in what is still unknown
+            for prop, want in pairs(ty) do
+                if types[prop] == nil then types[prop] = want end
+            end
+        end
         local ms = dump.methods[name]
         if ms then
             for entry in string.gmatch(ms, "([^,]+)") do any[entry] = true end
         end
         name = dump.super[name]
     end
-    cached = { writable = writable, readonly = readonly, any = any, known = next(seen) ~= nil }
+    cached = {
+        writable = writable, readonly = readonly, any = any, types = types,
+        known = next(seen) ~= nil,
+    }
     memberCache[cls] = cached
     return cached
 end
@@ -440,10 +489,56 @@ function M.enableStrict()
     memberCache = {}
 end
 function M.strictFails() return strictFails end
+
+-- Does `value` look like the type Roblox expects for this property?
+-- Only rejects cases we can decide confidently; anything ambiguous passes, so
+-- the mock never invents a failure the real engine would accept.
+local function typeMatches(want, value)
+    if want == nil then return true end
+    local t = type(value)
+    if want == "bool" then return t == "boolean" end
+    -- Content / ContentId / BinaryString are all string-shaped in practice:
+    -- Image = "rbxassetid://123", SoundId = "rbxassetid://456".
+    if want == "string" or want == "Content" or want == "ContentId"
+        or want == "BinaryString" then
+        return t == "string"
+    end
+    if want == "number" then return t == "number" end
+    if want == "Instance" then
+        return t == "table" and rawget(value, "_class") ~= nil
+    end
+    if want == "Enum" then
+        -- mock enum items carry Name/Value; real EnumItems are userdata
+        return t == "userdata" or (t == "table" and rawget(value, "Name") ~= nil and rawget(value, "Value") ~= nil)
+    end
+    if t ~= "table" then return false end
+    local mt = getmetatable(value)
+    if want == "Vector2" then return mt == M.V2mt end
+    if want == "Vector3" then return mt == M.V3mt end
+    if want == "CFrame" then return mt == M.CFmt end
+    if want == "Color3" then return mt == M.C3mt end
+    if want == "UDim" then return rawget(value, "Scale") ~= nil and rawget(value, "Offset") ~= nil end
+    if want == "UDim2" then
+        return rawget(value, "X") ~= nil and rawget(value, "Y") ~= nil
+            and type(rawget(value, "X")) == "table"
+    end
+    if want == "NumberRange" then return rawget(value, "Min") ~= nil end
+    if want == "NumberSequence" or want == "ColorSequence" then
+        return rawget(value, "_seq") ~= nil or rawget(value, "Keypoints") ~= nil
+    end
+    if want == "TweenInfo" then return rawget(value, "Time") ~= nil end
+    if want == "Rect" then
+        return rawget(value, "Min") ~= nil and rawget(value, "Max") ~= nil
+    end
+    if want == "BrickColor" then return value.Number ~= nil or value.Name ~= nil end
+    if want == "Faces" or want == "Axes" or want == "Font" then return true end
+    -- Unknown data type: do not guess.
+    return true
+end
 function M.strictSummary()
     local out, seen = {}, {}
     for _, f in ipairs(strictFails) do
-        local key = f.class .. "." .. f.member
+        local key = f.class .. "." .. f.member .. (f.badType or "")
         if not seen[key] then seen[key] = true; out[#out + 1] = f end
     end
     return out
@@ -495,6 +590,21 @@ Inst.__newindex = function(t, k, v)
                 where = where,
                 readonly = not not sets.readonly[k],
             }
+        elseif sets.known and sets.writable[k] then
+            -- Type check: "Unable to assign property Size. UDim2 expected,
+            -- got Vector3" is just as fatal as an unknown member.
+            local want = sets.types[k]
+            if want and not typeMatches(want, v) then
+                local info = debug.getinfo(2, "Sl")
+                local where = (info and info.short_src or "?") .. ":" .. tostring(info and info.currentline or 0)
+                strictFails[#strictFails + 1] = {
+                    class = cls,
+                    member = k,
+                    where = where,
+                    badType = want,
+                    gotType = type(v),
+                }
+            end
         end
     end
     if k == "Parent" then
@@ -698,13 +808,13 @@ function M.install()
 
     M.errors = {}
 
-    _G.Vector2 = { new = V2new, zero = V2new(0, 0), one = V2new(1, 1) }
-    _G.Vector3 = { new = V3new, zero = V3new(0, 0, 0), one = V3new(1, 1, 1) }
-    _G.Color3 = { new = C3new, fromRGB = C3.fromRGB, fromHSV = C3.fromHSV,
+    G.Vector2 = { new = V2new, zero = V2new(0, 0), one = V2new(1, 1) }
+    G.Vector3 = { new = V3new, zero = V3new(0, 0, 0), one = V3new(1, 1, 1) }
+    G.Color3 = { new = C3new, fromRGB = C3.fromRGB, fromHSV = C3.fromHSV,
         toHSV = function(c) return C3.ToHSV(c) end }
-    _G.CFrame = CF
-    _G.UDim = { new = function(s, o) return { Scale = s or 0, Offset = o or 0 } end }
-    _G.UDim2 = {
+    G.CFrame = CF
+    G.UDim = { new = function(s, o) return { Scale = s or 0, Offset = o or 0 } end }
+    G.UDim2 = {
         new = function(xs, xo, ys, yo)
             return {
                 X = { Scale = xs or 0, Offset = xo or 0 },
@@ -718,28 +828,28 @@ function M.install()
             return { X = { Scale = x or 0, Offset = 0 }, Y = { Scale = y or 0, Offset = 0 } }
         end,
     }
-    _G.ColorSequence = { new = Seq.new }
-    _G.NumberSequence = { new = Seq.new }
-    _G.NumberSequenceKeypoint = NSK
-    _G.ColorSequenceKeypoint = NSK
-    _G.NumberRange = NR
-    _G.Rect = { new = function(a, b, c, d) return { a, b, c, d } end }
-    _G.TweenInfo = { new = function(...) return { ... } end }
-    _G.RaycastParams = { new = function()
+    G.ColorSequence = { new = Seq.new }
+    G.NumberSequence = { new = Seq.new }
+    G.NumberSequenceKeypoint = NSK
+    G.ColorSequenceKeypoint = NSK
+    G.NumberRange = NR
+    G.Rect = { new = function(a, b, c, d) return { a, b, c, d } end }
+    G.TweenInfo = { new = function(...) return { ... } end }
+    G.RaycastParams = { new = function()
         return { FilterType = 0, FilterDescendantsInstances = {}, IgnoreWater = false,
             CollisionGroup = "Default", RespectCanCollide = false }
     end }
-    _G.OverlapParams = { new = function()
+    G.OverlapParams = { new = function()
         return { FilterType = 0, FilterDescendantsInstances = {}, MaxParts = 100 }
     end }
-    _G.Enum = M.Enum
-    _G.Instance = { new = function(cls) return M.make(cls, {}, nil) end }
-    _G.typeof = function(v)
+    G.Enum = M.Enum
+    G.Instance = { new = function(cls) return M.make(cls, {}, nil) end }
+    G.typeof = function(v)
         if type(v) == "table" and rawget(v, "_class") then return "Instance" end
         return type(v)
     end
 
-    _G.task = {
+    G.task = {
         wait = function() return 0 end,
         spawn = function(f, ...) f(...) end,
         defer = function(f, ...)
@@ -753,24 +863,24 @@ function M.install()
         cancel = function() end,
     }
     M.deferred = {}
-    _G.wait = function() return 0 end
-    _G.spawn = function(f, ...) f(...) end
-    _G.tick = function() return os.clock() end
-    _G.time = function() return os.clock() end
-    _G.warn = function(...) end
-    _G.gethui = nil
-    _G.getrawmetatable = getmetatable
-    _G.setreadonly = function() return true end
-    _G.isreadonly = function() return false end
-    _G.getnamecallmethod = function() return "FindPartOnRay" end
-    _G.hookfunction = function(a, b) return a end
-    _G.restorefunction = function() return true end
-    _G.newcclosure = function(f) return f end
-    _G.checkcaller = function() return true end
+    G.wait = function() return 0 end
+    G.spawn = function(f, ...) f(...) end
+    G.tick = function() return os.clock() end
+    G.time = function() return os.clock() end
+    G.warn = function(...) end
+    G.gethui = nil
+    G.getrawmetatable = getmetatable
+    G.setreadonly = function() return true end
+    G.isreadonly = function() return false end
+    G.getnamecallmethod = function() return "FindPartOnRay" end
+    G.hookfunction = function(a, b) return a end
+    G.restorefunction = function() return true end
+    G.newcclosure = function(f) return f end
+    G.checkcaller = function() return true end
     local genv = {}
-    _G.getgenv = function() return genv end
-    _G.getgc = function() return {} end
-    _G.syn = nil
+    G.getgenv = function() return genv end
+    G.getgc = function() return {} end
+    G.syn = nil
 
     local services = {}
     local function service(name)
@@ -922,10 +1032,10 @@ function M.install()
         return nil
     end
 
-    _G.game = game_
-    _G.workspace = ws
-    _G.Workspace = ws
-    _G.players = players
+    G.game = game_
+    G.workspace = ws
+    G.Workspace = ws
+    G.players = players
 
     M.ctx = {
         game = game_,

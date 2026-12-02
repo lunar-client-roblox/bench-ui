@@ -1,29 +1,74 @@
 #!/usr/bin/env python3
-"""Generate tests/api_dump_props.lua from Roblox's official API dump.
+"""Generate the API tables used by tests/mock_roblox.lua.
 
-The generated table lets tests/mock_roblox.lua reject assignments to members
-that do not exist, or that a script cannot write, exactly like the real engine.
+One generator, one file, because the mock needs all of it together:
 
-Usage: python3 tests/gen_api_props.py /path/to/apidump.json > tests/api_dump_props.lua
+  super[Class]     = parent class, so inherited members resolve correctly
+  writable[Class]  = properties the class declares as assignable
+  readonly[Class]  = properties that are read-only / NotScriptable
+  methods[Class]   = member functions
+  types[Class]     = property -> value type, to reject wrong-typed writes
+
+Roblox raises hard errors for all three failure modes:
+  "X is not a valid member of Y"
+  "Unable to assign property X. Y expected, got Z"
+  "Unable to assign property X" (read-only)
+
+Usage:
+  python3 tools/gen_api_props.py /path/to/apidump.json > tests/api_dump_props.lua
+
+Get the dump from https://setup.rbxcdn.com/versionQTStudio + /API-Dump.json,
+or from a mirror such as https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/API-Dump.json
 """
-import json, sys
+import json
+import sys
 
 SEP = ","  # no Roblox member name contains a comma
+
+
+def lua_string(raw):
+    # json.dumps gives a valid Lua short string for everything except that it
+    # may emit \uXXXX escapes, which Lua does not understand. Member names are
+    # plain ASCII, so reject anything else loudly instead of emitting bad Lua.
+    out = json.dumps(raw)
+    if "\\u" in out:
+        raise SystemExit("unexpected non-ASCII name: %r" % raw)
+    return out
+
+
+def value_type(member):
+    v = member.get("ValueType") or {}
+    cat, val = v.get("Category"), v.get("Name")
+    if cat == "DataType":
+        return val
+    if cat == "Enum":
+        return "Enum"
+    if cat == "Class":
+        return "Instance"
+    if cat == "Primitive":
+        if val == "bool":
+            return "bool"
+        if val == "string":
+            return "string"
+        if val in ("float", "int", "int64", "double"):
+            return "number"
+    return None
 
 
 def main(path):
     api = json.load(open(path))
     classes = {c["Name"]: c for c in api["Classes"]}
 
-    sup, writable, readonly, methods = {}, {}, {}, {}
+    sup, writable, readonly, methods, types = {}, {}, {}, {}, {}
     for name, c in classes.items():
         sup[name] = c.get("Superclass")
-        w, r, fns = [], [], []
+        w, r, fns, ty = [], [], [], {}
         for m in c["Members"]:
-            if m["MemberType"] == "Function":
+            kind = m["MemberType"]
+            if kind == "Function":
                 fns.append(m["Name"])
                 continue
-            if m["MemberType"] != "Property":
+            if kind != "Property":
                 continue
             tags = m.get("Tags") or []
             sec = m.get("Security") or {}
@@ -32,33 +77,46 @@ def main(path):
                 r.append(m["Name"])
             else:
                 w.append(m["Name"])
+            t = value_type(m)
+            if t:
+                ty[m["Name"]] = t
         if w:
             writable[name] = w
         if r:
             readonly[name] = r
         if fns:
             methods[name] = fns
+        if ty:
+            types[name] = ty
 
     out = [
         "-- AUTO-GENERATED from Roblox's official API dump. Do not edit by hand.",
-        "-- Regenerate: python3 tests/gen_api_props.py /path/to/apidump.json > tests/api_dump_props.lua",
+        "-- Regenerate: python3 tools/gen_api_props.py apidump.json > tests/api_dump_props.lua",
         "--",
         "-- super[Class]    = parent class; walk this chain to resolve inherited members",
         "-- writable[Class] = properties that class declares as assignable",
         "-- readonly[Class] = properties that class declares read-only / not scriptable",
         "-- methods[Class]  = member functions that class declares",
+        "-- types[Class]    = property name -> expected value type",
         "-- Entries are comma separated; no member name in the dump contains a comma.",
         "return {",
         "super = {",
     ]
     for k in sorted(sup):
-        out.append("\t[%s] = %s," % (json.dumps(k), json.dumps(sup[k])))
+        out.append("\t[%s] = %s," % (lua_string(k), lua_string(sup[k])))
     out.append("},")
     for key, table in (("writable", writable), ("readonly", readonly), ("methods", methods)):
         out.append("%s = {" % key)
         for k in sorted(table):
-            out.append("\t[%s] = %s," % (json.dumps(k), json.dumps(SEP.join(table[k]))))
+            out.append("\t[%s] = %s," % (lua_string(k), lua_string(SEP.join(table[k]))))
         out.append("},")
+    out.append("types = {")
+    for k in sorted(types):
+        out.append("\t[%s] = {" % lua_string(k))
+        for prop in sorted(types[k]):
+            out.append("\t\t[%s] = %s," % (lua_string(prop), lua_string(types[k][prop])))
+        out.append("\t},")
+    out.append("},")
     out.append("}")
     sys.stdout.write("\n".join(out) + "\n")
 
