@@ -62,8 +62,15 @@ If the AURA tab is still empty, delete the old downloaded file and re-copy the r
 v3.6 proved the build was clean but its own diagnostic still printed
 `canvasY=0`, which reads like an empty scroll area. With `AutomaticCanvasSize`
 the computed extent lives in `AbsoluteCanvasSize` and `CanvasSize` stays 0x0,
-so the line now reports both. Console output is the only evidence available
-from a phone, so a diagnostic that lies is worse than none.
+so the line now reports both.
+
+It also re-runs when you tap AURA. The build-time numbers are taken while the
+tab is still hidden, and a hidden `ScrollingFrame` has not laid out yet, so they
+could never distinguish "the tab is empty" from "nothing measured it". The
+`layout[tap]` line is measured with the tab open.
+
+Console output is the only evidence available from a phone, so a diagnostic
+that lies is worse than none.
 
 ### v3.6 — the crash that only happened in the real engine
 
@@ -130,8 +137,18 @@ Verify in game — the console must print exactly:
 
 ```
 BENCH v3.7 self-check: AURA UI=125 | RENDER UI=206 | expansion errors=0
-BENCH v3.7 layout: AURA kids=125 ...
+BENCH v3.7 layout[build]: AURA kids=125 ... visible=false
 ```
+
+Then tap AURA and the console prints a second line, measured while the tab is
+actually open:
+
+```
+BENCH v3.7 layout[tap]: AURA kids=125 ... visible=true
+```
+
+That second line is the useful one. If you report a problem, send both lines
+plus anything starting with `BENCH EXPANSION ERROR` or `BENCH BUILD ERROR`.
 
 If you see `v3.6` there, the old file is still cached; the URL needs `?v=38`.
 

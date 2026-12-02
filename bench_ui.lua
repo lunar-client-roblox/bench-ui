@@ -1904,6 +1904,14 @@ local function selectTab(key)
             pages[name].Visible = (name == viewKey)
         end
     end
+    -- The build-time layout numbers are measured while AURA is still hidden,
+    -- which is exactly when AbsoluteSize/CanvasSize are least trustworthy.
+    -- Re-print them on the tap that actually opens the tab, so the console
+    -- shows the state the user is looking at. Defined at the end of the file;
+    -- nil only before the chunk finishes, which cannot reach a click.
+    if key == "aura" and _G.BenchDumpAuraLayout then
+        pcall(_G.BenchDumpAuraLayout, "tap")
+    end
 end
 
 local tabW = 1 / #tabDefs
@@ -33230,8 +33238,14 @@ end
 -- Layout diagnostic. Children can exist and still be invisible: a 0-sized
 -- canvas, a UIListLayout that never ran, or a hidden parent all look
 -- identical to "the tab is empty". Report the numbers that separate them.
-if pages and pages.aura then
-    local p = pages.aura
+--
+-- This is a global so selectTab() can call it again when the user actually
+-- taps AURA: at build time the tab is still hidden, and a hidden
+-- ScrollingFrame does not lay out, so the build-time numbers alone cannot
+-- tell "empty" from "not measured yet".
+function _G.BenchDumpAuraLayout(when)
+    local p = pages and pages.aura
+    if not p then return end
     local abs = p.AbsoluteSize
     local canvas = p.CanvasSize
     -- With AutomaticCanvasSize set, the computed height lives in
@@ -33247,7 +33261,7 @@ if pages and pages.aura then
         if kid:IsA("GuiObject") then firstKid = kid break end
     end
     local firstAbs = firstKid and firstKid.AbsoluteSize or nil
-    print("BENCH v3.7 layout: AURA kids=" .. tostring(kids)
+    print("BENCH v3.7 layout[" .. tostring(when or "build") .. "]: AURA kids=" .. tostring(kids)
         .. " pageAbs=" .. tostring(abs and (math.floor(abs.X) .. "x" .. math.floor(abs.Y)))
         .. " canvasY=" .. tostring(canvas and canvas.Y and canvas.Y.Offset)
         .. " autoCanvasY=" .. tostring(absCanvas and math.floor(absCanvas.Y))
@@ -33263,6 +33277,9 @@ if pages and pages.aura then
         firstKidH = firstAbs and firstAbs.Y or 0,
     }
 end
+-- Build-time reading: the tab is still hidden here, so this is the "before
+-- the first layout pass" snapshot. selectTab() re-runs it on tap.
+pcall(_G.BenchDumpAuraLayout, "build")
 end
 
 -- The cosmetics/preview initialiser is large and touches a lot of engine
