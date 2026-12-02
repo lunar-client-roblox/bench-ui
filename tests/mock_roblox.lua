@@ -538,7 +538,9 @@ end
 function M.strictSummary()
     local out, seen = {}, {}
     for _, f in ipairs(strictFails) do
-        local key = f.class .. "." .. f.member .. (f.badType or "")
+        local key = f.class .. "." .. f.member
+            .. (f.badType or "") .. (f.badEnum or "") .. (f.badClass and "c" or "")
+            .. (f.badService and "s" or "") .. (f.tween and "t" or "")
         if not seen[key] then seen[key] = true; out[#out + 1] = f end
     end
     return out
@@ -750,6 +752,20 @@ function Inst.methods:SetPrimaryPartCFrame() end
 function Inst.methods:GetScale() return 1 end
 
 function M.make(class, props, parent)
+    -- Instance.new("NoSuchClass") is a hard error too. Check it here so the
+    -- failure is attributed to the creation site rather than to the first
+    -- property write that happens to follow.
+    if strictEnabled and class ~= nil then
+        local dump = loadApiDump()
+        if dump and dump.super[class] == nil and class ~= "Instance" then
+            local info = debug.getinfo(2, "Sl")
+            local where = (info and info.short_src or "?") .. ":" .. tostring(info and info.currentline or 0)
+            strictFails[#strictFails + 1] = {
+                class = "Instance", member = tostring(class), where = where,
+                badClass = true,
+            }
+        end
+    end
     local inst = setmetatable({
         _class = class,
         _props = {},
@@ -770,16 +786,53 @@ end
 ------------------------------------------------------------------
 -- Enum
 ------------------------------------------------------------------
+-- Enum items. With strict mode on, an unknown enum or item is a failure:
+-- real Roblox raises "Y is not a valid member of Enum.X" at runtime, which
+-- kills the chunk the same way a bad Instance member does.
 local enumCache = {}
+local enumDump
+local function loadEnums()
+    if enumDump ~= nil then return enumDump end
+    local ok, tbl = pcall(require, "api_dump_enums")
+    enumDump = ok and tbl or false
+    return enumDump
+end
+local function enumItem(enumName, itemName)
+    local v = setmetatable({ Name = itemName, Value = 0, EnumType = enumName }, {
+        __tostring = function(s) return enumName .. "." .. s.Name end,
+    })
+    return v
+end
 M.Enum = setmetatable({}, {
     __index = function(_, name)
         if enumCache[name] then return enumCache[name] end
+        local dump = loadEnums()
+        local known = dump and dump[name]
+        if strictEnabled and dump and not known then
+            local info = debug.getinfo(2, "Sl")
+            local where = (info and info.short_src or "?") .. ":" .. tostring(info and info.currentline or 0)
+            strictFails[#strictFails + 1] = {
+                class = "Enum", member = tostring(name), where = where,
+                badEnum = name,
+            }
+        end
+        local itemSet = nil
+        if known then
+            itemSet = {}
+            for entry in string.gmatch(known, "([^,]+)") do itemSet[entry] = true end
+        end
         local t
         t = setmetatable({}, {
             __index = function(_, item)
-                local v = setmetatable({ Name = item, Value = 0 }, {
-                    __tostring = function(s) return name .. "." .. s.Name end,
-                })
+                if strictEnabled and itemSet and not itemSet[item] then
+                    local info = debug.getinfo(2, "Sl")
+                    local where = (info and info.short_src or "?") .. ":" .. tostring(info and info.currentline or 0)
+                    strictFails[#strictFails + 1] = {
+                        class = "Enum." .. tostring(name), member = tostring(item), where = where,
+                        badEnumItem = true,
+                    }
+                end
+                local v = enumItem(name, item)
                 rawset(t, item, v)
                 return v
             end,
@@ -899,6 +952,33 @@ function M.install()
     -- TweenService
     local tween = service("TweenService")
     tween.Create = function(_, inst, info, props)
+        -- TweenService:Create hard-errors when a key is not a property of the
+        -- instance, or when the value has the wrong type; the tween then never
+        -- plays and the effect silently does nothing.
+        if strictEnabled and inst and type(inst) == "table" then
+            local cls = rawget(inst, "_class")
+            local sets = classMembers(cls)
+            if sets.known then
+                for k, v in pairs(props or {}) do
+                    local info2 = debug.getinfo(2, "Sl")
+                    local where = (info2 and info2.short_src or "?") .. ":" .. tostring(info2 and info2.currentline or 0)
+                    if not sets.any[k] then
+                        strictFails[#strictFails + 1] = {
+                            class = cls, member = tostring(k), where = where,
+                            tween = true, readonly = true,
+                        }
+                    else
+                        local want = sets.types[k]
+                        if want and not typeMatches(want, v) then
+                            strictFails[#strictFails + 1] = {
+                                class = cls, member = tostring(k), where = where,
+                                tween = true, badType = want, gotType = type(v),
+                            }
+                        end
+                    end
+                end
+            end
+        end
         return {
             Play = function() end,
             Cancel = function() end,
@@ -1017,6 +1097,19 @@ function M.install()
     local game_ = M.make("DataModel", { Name = "Game" }, nil)
     game_.IsLoaded = function() return true end
     game_.GetService = function(_, name)
+        -- GetService on an unknown name is a hard error in Roblox.
+        if strictEnabled then
+            local dump = loadApiDump()
+            if dump and dump.super[name] == nil then
+                local info = debug.getinfo(2, "Sl")
+                local where = (info and info.short_src or "?") .. ":" .. tostring(info and info.currentline or 0)
+                strictFails[#strictFails + 1] = {
+                    class = "DataModel", member = tostring(name), where = where,
+                    badService = true,
+                }
+                return nil
+            end
+        end
         if name == "Workspace" then return ws end
         if name == "Players" then return players end
         if name == "RunService" then return run end

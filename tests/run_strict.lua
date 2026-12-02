@@ -88,8 +88,20 @@ print(string.format("clicked %d buttons, frame errors %d, click errors %d", clic
 print("STRICT FAIL COUNT: " .. #fails)
 for _, f in ipairs(fails) do
     local why
-    if f.badType then
+    if f.tween and f.badType then
+        why = "tween: " .. f.badType .. " expected, got " .. tostring(f.gotType)
+    elseif f.tween then
+        why = "tween: no such member"
+    elseif f.badType then
         why = f.badType .. " expected, got " .. tostring(f.gotType)
+    elseif f.badEnum then
+        why = "no such enum"
+    elseif f.badEnumItem then
+        why = "no such enum item"
+    elseif f.badClass then
+        why = "no such class"
+    elseif f.badService then
+        why = "no such service"
     elseif f.read and f.readonly then
         why = "no such member (read)"
     elseif f.readonly then

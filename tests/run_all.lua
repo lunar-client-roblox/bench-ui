@@ -13,6 +13,14 @@ local function check(name, cmd)
     if not ok then fails = fails + 1 end
 end
 
+-- Keep the generated API tables honest: regenerate them when a dump is handy.
+if os.getenv("APIDUMP") then
+    run("python3 tools/gen_api_props.py " .. os.getenv("APIDUMP") ..
+        " > tests/api_dump_props.lua")
+    run("python3 tools/gen_api_props.py enums " .. os.getenv("APIDUMP") ..
+        " > tests/api_dump_enums.lua")
+end
+
 -- The Luau harness cannot read files, so bench_ui.lua is wrapped as a module
 -- that returns its source. Regenerate it every run so it can never go stale.
 local regenerated = run("python3 tools/make_luau_fixture.py bench_ui.lua tests/_bench_src.lua >/dev/null 2>&1")

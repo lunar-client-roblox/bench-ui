@@ -16,6 +16,7 @@ Roblox raises hard errors for all three failure modes:
 
 Usage:
   python3 tools/gen_api_props.py /path/to/apidump.json > tests/api_dump_props.lua
+  python3 tools/gen_api_props.py enums /path/to/apidump.json > tests/api_dump_enums.lua
 
 Get the dump from https://setup.rbxcdn.com/versionQTStudio + /API-Dump.json,
 or from a mirror such as https://raw.githubusercontent.com/MaximumADHD/Roblox-Client-Tracker/roblox/API-Dump.json
@@ -53,6 +54,23 @@ def value_type(member):
         if val in ("float", "int", "int64", "double"):
             return "number"
     return None
+
+
+def main_enums(path):
+    api = json.load(open(path))
+    out = [
+        "-- AUTO-GENERATED from Roblox's official API dump. Do not edit by hand.",
+        "-- enum item names, so the mock can reject Enum.X.Y when Y does not exist.",
+        "-- Roblox raises \"Y is not a valid member of Enum.X\" at runtime.",
+        "return {",
+    ]
+    for e in sorted(api["Enums"], key=lambda x: x["Name"]):
+        items = [i["Name"] for i in e["Items"]]
+        if not items:
+            continue
+        out.append("\t[%s] = %s," % (lua_string(e["Name"]), lua_string(SEP.join(items))))
+    out.append("}")
+    sys.stdout.write("\n".join(out) + "\n")
 
 
 def main(path):
@@ -122,4 +140,8 @@ def main(path):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "apidump.json")
+    args = sys.argv[1:]
+    if args and args[0] == "enums":
+        main_enums(args[1] if len(args) > 1 else "apidump.json")
+    else:
+        main(args[0] if args else "apidump.json")

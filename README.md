@@ -362,7 +362,7 @@ moves:
 python3 tools/gen_api_props.py apidump.json > tests/api_dump_props.lua
 ```
 
-The strict mock checks three ways a real client fails hard, all of which a
+The strict mock checks every way a real client fails hard, all of which a
 permissive mock happily accepts:
 
 | check | message you would see in game |
@@ -370,6 +370,16 @@ permissive mock happily accepts:
 | member exists | `Stroke is not a valid member of Frame` |
 | member is writable | `Unable to assign property TextBounds` |
 | value has the right type | `Unable to assign property Size. UDim2 expected, got Vector3` |
+| enum item exists | `Banana is not a valid member of Enum.PartType` |
+| class exists | `Partt is not a valid class` |
+| service exists | `NoSuchService is not a valid Service name` |
+| tween targets a real property | `TweenService:Create` rejects the key |
+
+Enum names come from a sibling generated table:
+
+```bash
+python3 tools/gen_api_props.py enums apidump.json > tests/api_dump_enums.lua
+```
 
 `tests/run_luau.luau` runs the same script on the **real Luau VM** (the
 compiler Roblox uses, built from source) instead of luajit, because luajit
