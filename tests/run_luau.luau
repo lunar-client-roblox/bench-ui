@@ -70,32 +70,14 @@ for _ = 1, 8 do
     q = M.deferred
 end
 
-local rs = ctx.run.RenderStepped
-local frameErrors = 0
-for _ = 1, 300 do
-    local ok2, e2 = pcall(function() rs:Fire(1 / 60) end)
-    if not ok2 then
-        frameErrors = frameErrors + 1
-        if frameErrors <= 5 then print("FRAME ERROR: " .. tostring(e2)) end
-    end
-end
-
-local gui = ctx.playerGui
-local clicked, clickErrors = 0, 0
-for _, inst in ipairs(gui:GetDescendants()) do
-    if inst:IsA("TextButton") then
-        clicked = clicked + 1
-        local ok3, e3 = pcall(function() inst.Activated:Fire() end)
-        if not ok3 then
-            clickErrors = clickErrors + 1
-            if clickErrors <= 5 then print("CLICK ERROR: " .. tostring(e3)) end
-        end
-        rs:Fire(1 / 60)
-    end
-end
+-- Drive the whole thing the way the game would: frames, respawn, another
+-- player joining, touch drags, and every button. See tests/drive_session.lua.
+local drive = require("./drive_session")
+local frameErrors, clickErrors, eventErrors, handles, clicked = drive(M, ctx)
 
 local fails = M.strictSummary()
-print(string.format("clicked %d, frame errors %d, click errors %d", clicked, frameErrors, clickErrors))
+print(string.format("clicked %d, frame errors %d, click errors %d, event errors %d, %d input handles",
+    clicked, frameErrors, clickErrors, eventErrors, handles))
 print("STRICT FAIL COUNT: " .. #fails)
 for _, f in ipairs(fails) do
     print(string.format("  STRICT: %s.%s @ %s", f.class, f.member, f.where))
@@ -106,7 +88,16 @@ print("SELFCHECK: AURA=" .. tostring(sc and sc.aura) ..
     " RENDER=" .. tostring(sc and sc.render) ..
     " errors=" .. tostring(sc and sc.errors))
 
-if not ok or #fails > 0 or frameErrors > 0 or clickErrors > 0 then
+-- Per-frame and per-click callback errors are captured inside signal:Fire,
+-- so they never reach `pcall(chunk)`. Missing them made "frame errors 0"
+-- meaningless; assert on the captured list too.
+if #M.errors > 0 then
+    print("SIGNAL ERRORS: " .. #M.errors)
+    for i = 1, math.min(#M.errors, 10) do print("  - " .. M.errors[i]) end
+end
+
+if not ok or #fails > 0 or frameErrors > 0 or clickErrors > 0
+    or eventErrors > 0 or #M.errors > 0 then
     print("RESULT: FAIL")
     os.exit(1)
 end

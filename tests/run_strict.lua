@@ -55,36 +55,14 @@ for _ = 1, 8 do
     q = M.deferred
 end
 
--- Drive the whole thing the way the game would.
-local rs = ctx.run.RenderStepped
-local frameErrors = 0
-for _ = 1, 300 do
-    local ok2, e2 = pcall(function() rs:Fire(1 / 60) end)
-    if not ok2 then
-        frameErrors = frameErrors + 1
-        if frameErrors <= 5 then print("FRAME ERROR: " .. tostring(e2)) end
-    end
-end
-
--- Click every button (expansion cards live behind those callbacks).
-local gui = ctx.playerGui
-local clicked, clickErrors = 0, 0
-for _, inst in ipairs(gui:GetDescendants()) do
-    if inst:IsA("TextButton") then
-        clicked = clicked + 1
-        local ok3, e3 = pcall(function() inst.Activated:Fire() end)
-        if not ok3 then
-            clickErrors = clickErrors + 1
-            if clickErrors <= 5 then
-                print("CLICK ERROR on '" .. tostring(inst.Text or "") .. "': " .. tostring(e3))
-            end
-        end
-        rs:Fire(1 / 60)
-    end
-end
+-- Drive the whole thing the way the game would: frames, respawn, another
+-- player joining, touch drags, and every button. See tests/drive_session.lua.
+local frameErrors, clickErrors, eventErrors, handles, clicked =
+    require("drive_session")(M, ctx)
 
 local fails = M.strictSummary()
-print(string.format("clicked %d buttons, frame errors %d, click errors %d", clicked, frameErrors, clickErrors))
+print(string.format("clicked %d buttons, frame errors %d, click errors %d, event errors %d, %d input handles",
+    clicked, frameErrors, clickErrors, eventErrors, handles))
 print("STRICT FAIL COUNT: " .. #fails)
 for _, f in ipairs(fails) do
     local why
@@ -118,6 +96,7 @@ print("SELFCHECK: AURA=" .. tostring(sc and sc.aura) ..
     " errors=" .. tostring(sc and sc.errors))
 
 local clean = ok and #fails == 0 and frameErrors == 0 and clickErrors == 0
+    and eventErrors == 0
     and #M.errors == 0 and sc and sc.aura and sc.aura > 0 and sc.render and sc.render > 0
 if not clean then
     print("RESULT: FAIL")

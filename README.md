@@ -381,6 +381,14 @@ Enum names come from a sibling generated table:
 python3 tools/gen_api_props.py enums apidump.json > tests/api_dump_enums.lua
 ```
 
+Both harnesses drive the session with `tests/drive_session.lua`, which fires
+the events a replay never produces: respawn (`CharacterAdded`, so `hookCharacter`
+and the walk/cosmetic rebuild run), another player joining and leaving, a jump,
+and a **touch drag** on all 2175 input handles — then clicks every button last,
+because one control destroys the GUI. An error inside any of these handlers is
+swallowed by the signal, so without firing them a broken respawn path looks
+exactly like a clean run.
+
 `tests/run_luau.luau` runs the same script on the **real Luau VM** (the
 compiler Roblox uses, built from source) instead of luajit, because luajit
 accepts a few constructs Luau rejects. It needs a `luau` binary on `PATH` or in

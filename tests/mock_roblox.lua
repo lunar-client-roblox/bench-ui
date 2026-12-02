@@ -779,6 +779,32 @@ function M.make(class, props, parent)
             rawget(inst, "_props")[k] = v
         end
     end
+    -- A Sound always has a TimeLength (0 until the asset loads) and a
+    -- TimePosition; code that compares them would otherwise index nil.
+    if class == "Sound" then
+        local p = rawget(inst, "_props")
+        if p.TimeLength == nil then p.TimeLength = 0 end
+        if p.TimePosition == nil then p.TimePosition = 0 end
+        if p.IsPlaying == nil then p.IsPlaying = false end
+        if p.PlaybackSpeed == nil then p.PlaybackSpeed = 1 end
+        if p.Volume == nil then p.Volume = 0.5 end
+    end
+    -- GuiObjects always expose their resolved layout to scripts, even before
+    -- a frame renders; a handler that reads AbsolutePosition on touch would
+    -- otherwise index nil here but work fine in game.
+    local isa = ISA[class]
+    if isa then
+        for _, parentCls in ipairs(isa) do
+            if parentCls == "GuiObject" then
+                local p = rawget(inst, "_props")
+                if p.AbsolutePosition == nil then p.AbsolutePosition = V2.new(0, 0) end
+                if p.AbsoluteSize == nil then p.AbsoluteSize = V2.new(160, 24) end
+                if p.AbsoluteRotation == nil then p.AbsoluteRotation = 0 end
+                if p.TextBounds == nil then p.TextBounds = V2.new(0, 0) end
+                break
+            end
+        end
+    end
     if parent then inst.Parent = parent end
     return inst
 end
@@ -1033,23 +1059,33 @@ function M.install()
         }, nil)
     end
 
-    local char = M.make("Model", { Name = "Tester" }, nil)
-    part("HumanoidRootPart", V3new(2, 2, 1), CF.new(0, 3, 0)).Parent = char
-    part("Head", V3new(1.2, 1.2, 1.2), CF.new(0, 5, 0)).Parent = char
-    part("UpperTorso", V3new(2, 2, 1), CF.new(0, 3.6, 0)).Parent = char
-    part("Torso", V3new(2, 2, 1), CF.new(0, 3.6, 0)).Parent = char
-    part("RightHand", V3new(1, 1, 1), CF.new(1.6, 2.4, 0)).Parent = char
-    part("LeftHand", V3new(1, 1, 1), CF.new(-1.6, 2.4, 0)).Parent = char
-    part("Right Arm", V3new(1, 2, 1), CF.new(1.5, 3.2, 0)).Parent = char
-    local hum = M.make("Humanoid", {
-        Name = "Humanoid",
-        Health = 100,
-        MaxHealth = 100,
-        WalkSpeed = 16,
-        JumpPower = 50,
-    }, char)
-    hum.MoveDirection = V3new(0, 0, 0)
-    hum.RootPart = char:FindFirstChild("HumanoidRootPart")
+    -- An R6 rig at z offset `z`, so tests can spawn a "new character" the way
+    -- CharacterAdded would deliver one.
+    local function buildCharacter(name, z)
+        z = z or 0
+        local c = M.make("Model", { Name = name or "Tester" }, nil)
+        part("HumanoidRootPart", V3new(2, 2, 1), CF.new(0, 3, z)).Parent = c
+        part("Head", V3new(1.2, 1.2, 1.2), CF.new(0, 5, z)).Parent = c
+        part("UpperTorso", V3new(2, 2, 1), CF.new(0, 3.6, z)).Parent = c
+        part("Torso", V3new(2, 2, 1), CF.new(0, 3.6, z)).Parent = c
+        part("RightHand", V3new(1, 1, 1), CF.new(1.6, 2.4, z)).Parent = c
+        part("LeftHand", V3new(1, 1, 1), CF.new(-1.6, 2.4, z)).Parent = c
+        part("Right Arm", V3new(1, 2, 1), CF.new(1.5, 3.2, z)).Parent = c
+        -- MoveDirection/RootPart are engine-owned (read-only in the API
+        -- dump), so they arrive with the Humanoid rather than being assigned.
+        local h = M.make("Humanoid", {
+            Name = "Humanoid",
+            Health = 100,
+            MaxHealth = 100,
+            WalkSpeed = 16,
+            JumpPower = 50,
+            MoveDirection = V3new(0, 0, 0),
+            RootPart = c:FindFirstChild("HumanoidRootPart"),
+        }, c)
+        return c, h
+    end
+    M.buildCharacter = buildCharacter
+    local char, hum = buildCharacter("Tester", 0)
 
     local player = M.make("Player", {
         Name = "Tester",
@@ -1062,17 +1098,7 @@ function M.install()
 
     playerGui.Parent = player
     -- enemy player for aim / esp tests
-    local echar = M.make("Model", { Name = "Enemy" }, nil)
-    part("HumanoidRootPart", V3new(2, 2, 1), CF.new(0, 3, -18)).Parent = echar
-    part("Head", V3new(1.2, 1.2, 1.2), CF.new(0, 5, -18)).Parent = echar
-    part("UpperTorso", V3new(2, 2, 1), CF.new(0, 3.6, -18)).Parent = echar
-    part("Torso", V3new(2, 2, 1), CF.new(0, 3.6, -18)).Parent = echar
-    part("RightHand", V3new(1, 1, 1), CF.new(1.6, 2.4, -18)).Parent = echar
-    part("LeftHand", V3new(1, 1, 1), CF.new(-1.6, 2.4, -18)).Parent = echar
-    local ehum = M.make("Humanoid", {
-        Name = "Humanoid", Health = 100, MaxHealth = 100,
-    }, echar)
-    ehum.RootPart = echar:FindFirstChild("HumanoidRootPart")
+    local echar, ehum = buildCharacter("Enemy", -18)
     echar.Parent = ws
     local enemy = M.make("Player", {
         Name = "Enemy", UserId = 999, Character = echar, Team = nil,
@@ -1135,7 +1161,11 @@ function M.install()
         ws = ws,
         cam = cam,
         player = player,
+        players = players,
+        enemy = enemy,
         char = char,
+        humanoid = hum,
+        buildCharacter = buildCharacter,
         run = run,
         uis = uis,
         playerGui = playerGui,
