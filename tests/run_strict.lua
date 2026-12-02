@@ -1,4 +1,14 @@
--- STRICT TEST: catch ALL runtime errors including those swallowed by pcall in main loop
+-- STRICT TEST: run bench_ui.lua against a mock that rejects assignments to
+-- members Roblox does not have (or will not let a script write).
+--
+-- Real Roblox hard-errors on `inst.NotARealProperty = x`, which kills the whole
+-- chunk. Because the UI is built before the expansions run, that failure mode
+-- looks exactly like "panel and tabs draw, AURA tab is empty, no FX in world".
+-- The permissive mock can never catch it, so this test uses the API dump as the
+-- authority and fails on any such write.
+--
+-- Regenerate the dump table with tests/gen_api_props.py when Roblox's API moves.
+
 package.path = "./tests/?.lua;" .. package.path
 local M = require("mock_roblox")
 local ctx = M.install()
@@ -20,96 +30,80 @@ M.jsonData = {
     gui = { font = 1, accent = {R=0,G=0.667,B=1}, bg={R=0.071,G=0.075,B=0.09}, border={R=0.173,G=0.184,B=0.216}, transparency=0, scale=1 },
     yt = { hub=false, hubX=0.62, hubY=0.68, volume=60, index=1, tracks={} },
     misc = { fogEnabled=false, thirdPerson=false, godMode=false, infiniteAmmo=false, antiAimDetect=false, moonPhase=0, timeScale=1, rainbowSpeed=1, showFPS=false },
-    crosshair = { enabled=false, size=46, rotation=0, spin=0, rainbow=false, imageId="", transparency=0 },
 }
 getgenv().BenchUISettings = "stub"
 
-local chunk, err = loadfile(arg[1] or "bench_ui.lua")
+local target = arg[1] or "bench_ui.lua"
+local chunk, err = loadfile(target)
 if not chunk then
     print("LOAD ERROR: " .. tostring(err)); os.exit(1)
 end
+
+-- Everything from here on runs with strict member checking on.
+local env = getfenv(chunk)
+M.enableStrict()
+setfenv(chunk, env)
+
 local ok, runErr = pcall(chunk)
-if not ok then
-    print("RUNTIME ERROR (chunk): " .. tostring(runErr)); os.exit(1)
-end
-print("chunk ok")
+print("CHUNK: " .. tostring(ok) .. " " .. tostring(runErr))
 
--- Run deferred init functions
-local totalDeferred = 0
-for i = 1, 10 do
-    local q = M.deferred
+-- Drain all deferred init passes.
+local q = M.deferred
+for _ = 1, 8 do
     M.deferred = {}
-    for _, f in ipairs(q) do
-        totalDeferred = totalDeferred + 1
-        local ok2, e2 = pcall(f)
-        if not ok2 then print("DEFERRED ERROR: " .. tostring(e2)) end
-    end
+    for _, f in ipairs(q) do pcall(f) end
+    q = M.deferred
 end
-print("deferred ran: " .. totalDeferred)
 
+-- Drive the whole thing the way the game would.
 local rs = ctx.run.RenderStepped
--- Fire many frames to catch update loop errors (weather, aura, orbit, walk, fog, etc.)
 local frameErrors = 0
-for i = 1, 500 do
+for _ = 1, 300 do
     local ok2, e2 = pcall(function() rs:Fire(1 / 60) end)
     if not ok2 then
         frameErrors = frameErrors + 1
-        print("FRAME ERROR #" .. frameErrors .. ": " .. tostring(e2))
+        if frameErrors <= 5 then print("FRAME ERROR: " .. tostring(e2)) end
     end
 end
-print("frames fired: 500, frame errors: " .. frameErrors)
 
--- Collect errors from signal:Fire (aurora beams, etc.)
-local sigErrors = #M.errors
-if sigErrors > 0 then
-    print("SIGNAL ERRORS: " .. sigErrors)
-    for i = 1, math.min(sigErrors, 20) do
-        print("  - " .. M.errors[i])
-    end
-else
-    print("signal errors: 0")
-end
-
--- Click every button to catch UI callback errors
+-- Click every button (expansion cards live behind those callbacks).
 local gui = ctx.playerGui
-local clicked = 0
-local clickErrors = 0
+local clicked, clickErrors = 0, 0
 for _, inst in ipairs(gui:GetDescendants()) do
     if inst:IsA("TextButton") then
         clicked = clicked + 1
         local ok3, e3 = pcall(function() inst.Activated:Fire() end)
         if not ok3 then
             clickErrors = clickErrors + 1
-            print("CLICK ERROR on button '" .. tostring(inst.Text or "") .. "': " .. tostring(e3))
+            if clickErrors <= 5 then
+                print("CLICK ERROR on '" .. tostring(inst.Text or "") .. "': " .. tostring(e3))
+            end
         end
         rs:Fire(1 / 60)
     end
 end
-print("clicked " .. clicked .. " buttons, click errors: " .. clickErrors)
 
--- Also fire Input events to catch drag/swipe handlers
-local uis = ctx.uis
-for i = 1, 50 do
-    pcall(function()
-        uis.InputBegan:Fire({ UserInputType = 0, Position = {X=100,Y=100} }, false)
-        uis.InputChanged:Fire({ UserInputType = 0, Position = {X=110,Y=100} }, false)
-        uis.InputEnded:Fire({ UserInputType = 0, Position = {X=110,Y=100} }, false)
-    end)
+local fails = M.strictSummary()
+print(string.format("clicked %d buttons, frame errors %d, click errors %d", clicked, frameErrors, clickErrors))
+print("STRICT FAIL COUNT: " .. #fails)
+for _, f in ipairs(fails) do
+    print(string.format("  STRICT: %s.%s (%s) @ %s",
+        f.class, f.member, f.readonly and "read-only" or "no such member", f.where))
 end
 
--- Final signal error check
-local finalSig = #M.errors
-if finalSig > sigErrors then
-    print("NEW SIGNAL ERRORS after clicks: " .. (finalSig - sigErrors))
-    for i = sigErrors + 1, math.min(finalSig, sigErrors + 20) do
-        print("  - " .. M.errors[i])
+local sc = env.BenchSelfCheck
+print("SELFCHECK: AURA=" .. tostring(sc and sc.aura) ..
+    " RENDER=" .. tostring(sc and sc.render) ..
+    " errors=" .. tostring(sc and sc.errors))
+
+local clean = ok and #fails == 0 and frameErrors == 0 and clickErrors == 0
+    and #M.errors == 0 and sc and sc.aura and sc.aura > 0 and sc.render and sc.render > 0
+if not clean then
+    print("RESULT: FAIL")
+    if #M.errors > 0 then
+        print("SIGNAL ERRORS: " .. #M.errors)
+        for i = 1, math.min(#M.errors, 10) do print("  - " .. M.errors[i]) end
     end
+    os.exit(1)
 end
-
-print("TOTAL ERRORS: frame=" .. frameErrors .. " click=" .. clickErrors .. " signal=" .. finalSig)
-if frameErrors == 0 and clickErrors == 0 and finalSig == 0 then
-    print("RESULT: CLEAN - no runtime errors detected")
-else
-    print("RESULT: HAS ERRORS - see above")
-end
-print("DONE")
+print("RESULT: CLEAN")

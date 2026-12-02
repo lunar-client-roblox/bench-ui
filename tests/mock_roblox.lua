@@ -357,6 +357,98 @@ local function signal()
     return s
 end
 
+------------------------------------------------------------------
+-- Strict API mode
+--   Real Roblox raises a hard error on any assignment to a member that
+--   does not exist ("X is not a valid member of Y") or that is
+--   read-only. A permissive mock hides exactly the class of bug that
+--   killed the main chunk right after the UI was built, so when a dump
+--   table is available we reject those writes instead of accepting them.
+------------------------------------------------------------------
+local strictEnabled = false
+local strictFails = {}
+local apiDump = nil
+local memberCache = {}
+
+local function loadApiDump()
+    if apiDump ~= nil then return apiDump end
+    local ok, tbl = pcall(require, "api_dump_props")
+    apiDump = ok and tbl or false
+    return apiDump
+end
+
+-- Resolve (writable, readonly) name sets for a class by walking super.
+local function classMembers(cls)
+    local cached = memberCache[cls]
+    if cached then return cached end
+    local dump = loadApiDump()
+    if not dump then
+        cached = { writable = {}, readonly = {} }
+        memberCache[cls] = cached
+        return cached
+    end
+    local writable, readonly, any = {}, {}, {}
+    local decided, seen = {}, {}
+    local name = cls
+    while name and not seen[name] do
+        seen[name] = true
+        local r = dump.readonly[name]
+        if r then
+            for entry in string.gmatch(r, "([^,]+)") do
+                any[entry] = true
+                if not decided[entry] then
+                    decided[entry] = true
+                    readonly[entry] = true
+                end
+            end
+        end
+        local w = dump.writable[name]
+        if w then
+            for entry in string.gmatch(w, "([^,]+)") do
+                any[entry] = true
+                if not decided[entry] then
+                    decided[entry] = true
+                    writable[entry] = true
+                end
+            end
+        end
+        local ms = dump.methods[name]
+        if ms then
+            for entry in string.gmatch(ms, "([^,]+)") do any[entry] = true end
+        end
+        name = dump.super[name]
+    end
+    cached = { writable = writable, readonly = readonly, any = any, known = next(seen) ~= nil }
+    memberCache[cls] = cached
+    return cached
+end
+
+-- Members the engine owns even though a class never declares them.
+local ALWAYS_WRITABLE = { Name = true, Parent = true }
+local ALWAYS_READABLE = {
+    ClassName = true, Name = true, Parent = true,
+    -- children/attribute helpers the mock and the real engine both expose
+    GetChildren = true, GetDescendants = true, FindFirstChild = true,
+    WaitForChild = true, Destroy = true, IsA = true, Clone = true,
+    GetPropertyChangedSignal = true, SetAttribute = true, GetAttribute = true,
+    Connect = true, Disconnect = true, Fire = true,
+}
+
+function M.enableStrict()
+    strictEnabled = true
+    strictFails = {}
+    memberCache = {}
+end
+function M.strictFails() return strictFails end
+function M.strictSummary()
+    local out, seen = {}, {}
+    for _, f in ipairs(strictFails) do
+        local key = f.class .. "." .. f.member
+        if not seen[key] then seen[key] = true; out[#out + 1] = f end
+    end
+    return out
+end
+
 local Inst = {}
 Inst.__index = function(t, k)
     local p = rawget(t, "_props")
@@ -371,9 +463,40 @@ Inst.__index = function(t, k)
         p[k] = ev
         return ev
     end
+    -- Reading a member that does not exist is also a hard error in Roblox
+    -- ("X is not a valid member of Y"), so surface it the same way.
+    if strictEnabled then
+        local cls = rawget(t, "_class")
+        local sets = classMembers(cls)
+        if sets.known and not sets.any[k] and not ALWAYS_READABLE[k] then
+            local info = debug.getinfo(2, "Sl")
+            local where = (info and info.short_src or "?") .. ":" .. tostring(info and info.currentline or 0)
+            strictFails[#strictFails + 1] = {
+                class = cls,
+                member = k,
+                where = where,
+                readonly = true,
+                read = true,
+            }
+        end
+    end
     return nil
 end
 Inst.__newindex = function(t, k, v)
+    if strictEnabled and not ALWAYS_WRITABLE[k] then
+        local cls = rawget(t, "_class")
+        local sets = classMembers(cls)
+        if sets.known and not sets.writable[k] then
+            local info = debug.getinfo(2, "Sl")
+            local where = (info and info.short_src or "?") .. ":" .. tostring(info and info.currentline or 0)
+            strictFails[#strictFails + 1] = {
+                class = cls,
+                member = k,
+                where = where,
+                readonly = not not sets.readonly[k],
+            }
+        end
+    end
     if k == "Parent" then
         local old = rawget(t, "_parent")
         if old then
@@ -524,8 +647,10 @@ function M.make(class, props, parent)
         _parent = nil,
     }, M.Instmt)
     if props then
+        -- Seed directly: these are the engine's own initial values (a real
+        -- Mouse arrives fully populated), not script writes we should judge.
         for k, v in pairs(props) do
-            inst[k] = v
+            rawget(inst, "_props")[k] = v
         end
     end
     if parent then inst.Parent = parent end

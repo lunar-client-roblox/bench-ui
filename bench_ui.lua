@@ -1059,7 +1059,7 @@ local subtitle = new("TextLabel", {
     TextSize = 10,
     TextColor3 = Theme.muted,
     TextXAlignment = Enum.TextXAlignment.Left,
-    Text = "aim · esp · sky · cosmetic · music · v3.5",
+    Text = "aim · esp · sky · cosmetic · music · v3.6",
     ZIndex = 23,
 }, header)
 tint(subtitle, "TextColor3", "muted")
@@ -1937,7 +1937,7 @@ addOrder(pages.info, new("TextLabel", {
     TextSize = 17,
     TextColor3 = Theme.text,
     TextXAlignment = Enum.TextXAlignment.Left,
-    Text = "BENCH v3.5",
+    Text = "BENCH v3.6",
 }, pages.info))
 
 note(pages.info,
@@ -1958,7 +1958,7 @@ buttonRow(pages.info, "UNLOAD", Color3.fromRGB(58, 26, 30), function()
     end
 end)
 
-note(pages.info, "v3.5 · 33k lines · 17 expansions · AURA + weather + FX · no key", 16)
+note(pages.info, "v3.6 · 33k lines · 17 expansions · AURA + weather + FX · no key", 16)
 
 --// COMBAT page
 section(pages.combat, "aimbot")
@@ -4365,6 +4365,7 @@ local function createEsp(player)
     corner(healthFill, 2)
 
     local lines = {}
+    local lineStrokes = {}
     for i = 1, 12 do
         lines[i] = new("Frame", {
             BackgroundColor3 = Config.esp.color,
@@ -4372,7 +4373,11 @@ local function createEsp(player)
             AnchorPoint = Vector2.new(0.5, 0.5),
             Visible = false,
         }, holder)
-        lines[i].Stroke = new("UIStroke", {
+        -- NOTE: Instance.__newindex rejects unknown members on real Roblox
+        -- ("Stroke is not a valid member of Frame"), which killed the whole
+        -- chunk right here -- after the UI was built but before expansions ran.
+        -- Keep the stroke in a plain table instead of a fake property.
+        lineStrokes[i] = new("UIStroke", {
             Color = Config.esp.color,
             Thickness = 1,
             Transparency = 0.45,
@@ -4392,6 +4397,7 @@ local function createEsp(player)
         healthBg = healthBg,
         healthFill = healthFill,
         lines = lines,
+        lineStrokes = lineStrokes,
         offset = (player.UserId % 100) / 100,
     }
 end
@@ -4553,9 +4559,10 @@ local function updateEsp()
                                 local far = math.clamp((d - 14) / 150, 0, 1)
                                 line.BackgroundColor3 = col:Lerp(dark, far * 0.6)
                                 line.BackgroundTransparency = far * 0.45
-                                if line.Stroke then
-                                    line.Stroke.Color = col:Lerp(dark, far * 0.4)
-                                    line.Stroke.Transparency = 0.3 + far * 0.5
+                                local lineStroke = ui.lineStrokes and ui.lineStrokes[idx]
+                                if lineStroke then
+                                    lineStroke.Color = col:Lerp(dark, far * 0.4)
+                                    lineStroke.Transparency = 0.3 + far * 0.5
                                 end
                                 setLine(
                                     line,
@@ -6487,6 +6494,21 @@ local function orbitColor()
         return Color3.fromHSV((tick() * 0.35 + math.random()) % 1, 0.85, 1)
     end
     return Config.orbit.color
+end
+
+-- Roblox Instances reject unknown members ("_part is not a valid member of
+-- ParticleEmitter"), which is a HARD error and used to abort the chunk in the
+-- middle of an expansion. Keep per-instance bookkeeping in a side table.
+-- note: globals on purpose -- the main chunk is already at Lua 5.1's
+-- 200-local ceiling, so these two must not add locals.
+benchFxRef = setmetatable({}, { __mode = "k" })
+function fxMeta(inst)
+    local m = benchFxRef[inst]
+    if not m then
+        m = {}
+        benchFxRef[inst] = m
+    end
+    return m
 end
 
 local function fxPart(model, size, cf, color, transparency, material, shape)
@@ -10164,12 +10186,12 @@ end
 
 if getgenv then
     getgenv().BenchUnload = unload
-
+end
 
 --// extra features and configs
 -- Added for 10k+ line milestone
 local MILESTONE = true
-print("Bench UI v3.5: 33k+ lines, 17 expansions, AURA UI + weather + FX (milestone=" .. tostring(MILESTONE) .. ")")
+print("Bench UI v3.6: 33k+ lines, 17 expansions, AURA UI + weather + FX (milestone=" .. tostring(MILESTONE) .. ")")
 
 -- Extra config fields
 Config.misc.moonPhase = 0
@@ -11639,9 +11661,8 @@ local function buildGroundFog()
         EmissionDirection = Enum.NormalId.Top,
     }, part)
     groundFogEmitter = em
-    -- store part ref in emitter for update
-    em:SetAttribute("PartName", part.Name)
-    groundFogEmitter._part = part
+    -- store part ref in a side table (see fxMeta note above)
+    fxMeta(groundFogEmitter).part = part
 end
 
 local function updateGroundFog(dt)
@@ -11651,7 +11672,7 @@ local function updateGroundFog(dt)
     end
     if not groundFogEmitter then buildGroundFog() end
     if not groundFogEmitter then return end
-    local part = groundFogEmitter._part
+    local part = fxMeta(groundFogEmitter).part
     if not part or not part.Parent then return end
     local char = LocalPlayer.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -11904,7 +11925,7 @@ local function buildGroundRing()
         EmissionDirection = Enum.NormalId.Top,
     }, part)
     groundRingEmitter = em
-    groundRingEmitter._part = part
+    fxMeta(groundRingEmitter).part = part
 end
 
 local function updateGroundRing(dt)
@@ -11914,7 +11935,7 @@ local function updateGroundRing(dt)
     end
     if not groundRingEmitter then buildGroundRing() end
     if not groundRingEmitter then return end
-    local part = groundRingEmitter._part
+    local part = fxMeta(groundRingEmitter).part
     if not part or not part.Parent then return end
     local char = LocalPlayer.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -11969,7 +11990,7 @@ local function buildSparkles()
         EmissionDirection = Enum.NormalId.Top,
     }, torso)
     sparkleEmitter = em
-    sparkleEmitter._torso = torso
+    fxMeta(sparkleEmitter).torso = torso
 end
 
 local function updateSparkles(dt)
@@ -11979,7 +12000,7 @@ local function updateSparkles(dt)
     end
     if not sparkleEmitter then buildSparkles() end
     if not sparkleEmitter then return end
-    local torso = sparkleEmitter._torso
+    local torso = fxMeta(sparkleEmitter).torso
     if not torso or not torso.Parent then
         clearSparkles()
         buildSparkles()
@@ -12253,7 +12274,7 @@ local function buildRainPuddles()
         EmissionDirection = Enum.NormalId.Top,
     }, part)
     rainPuddleEmitter = em
-    rainPuddleEmitter._part = part
+    fxMeta(rainPuddleEmitter).part = part
 end
 
 local function updateRainPuddles(dt)
@@ -12267,7 +12288,7 @@ local function updateRainPuddles(dt)
     end
     if not rainPuddleEmitter then buildRainPuddles() end
     if not rainPuddleEmitter then return end
-    local part = rainPuddleEmitter._part
+    local part = fxMeta(rainPuddleEmitter).part
     if not part or not part.Parent then return end
     local char = LocalPlayer.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -12506,7 +12527,7 @@ local function buildStars()
         LightEmission = 1,
         RotSpeed = NumberRange.new(-5, 5),
     }, part)
-    starEmitter._part = part
+    fxMeta(starEmitter).part = part
 end
 
 local function updateStars(dt)
@@ -12516,7 +12537,7 @@ local function updateStars(dt)
     end
     if not starEmitter then buildStars() end
     if not starEmitter then return end
-    local part = starEmitter._part
+    local part = fxMeta(starEmitter).part
     if not part or not part.Parent then return end
     local cam = workspace.CurrentCamera
     if not cam then return end
@@ -12615,8 +12636,9 @@ local function buildClouds()
             RotSpeed = NumberRange.new(-8, 8),
             EmissionDirection = Enum.NormalId.Top,
         }, part)
-        em._part = part
-        em._offset = Vector3.new(math.random(-40,40), 60 + i*8, math.random(-40,40))
+        local meta = fxMeta(em)
+        meta.part = part
+        meta.offset = Vector3.new(math.random(-40,40), 60 + i*8, math.random(-40,40))
         cloudEmitters[#cloudEmitters+1] = em
     end
 end
@@ -12632,8 +12654,9 @@ local function updateClouds(dt)
     if not cam then return end
     local pos = cam.CFrame.Position
     for _, em in ipairs(cloudEmitters) do
-        if em and em._part and em._part.Parent then
-            em._part.CFrame = CFrame.new(pos + em._offset)
+        local meta = em and benchFxRef[em]
+        if meta and meta.part and meta.part.Parent then
+            meta.part.CFrame = CFrame.new(pos + meta.offset)
             em.Rate = 4
         end
     end
@@ -12973,9 +12996,10 @@ local function buildGalaxy()
             Rate = 60 * density,
             LightEmission = 1,
         }, part)
-        em._part = part
-        em._arm = a
-        em._arms = arms
+        local meta = fxMeta(em)
+        meta.part = part
+        meta.arm = a
+        meta.arms = arms
         galaxyEmitters[#galaxyEmitters+1] = em
     end
     -- nebula clouds
@@ -13012,8 +13036,9 @@ local function buildGalaxy()
             LightEmission = 0.4,
             RotSpeed = NumberRange.new(-3, 3),
         }, part)
-        em._part = part
-        em._offset = Vector3.new(math.random(-80,80), math.random(20,60), math.random(-80,80))
+        local meta = fxMeta(em)
+        meta.part = part
+        meta.offset = Vector3.new(math.random(-80,80), math.random(20,60), math.random(-80,80))
         galaxyEmitters[#galaxyEmitters+1] = em
     end
 end
@@ -13029,16 +13054,17 @@ local function updateGalaxy(dt)
     local pos = cam.CFrame.Position
     local t = tick() * (Config.galaxySky.rotateSpeed or 2)
     for _, em in ipairs(galaxyEmitters) do
-        if em and em._part and em._part.Parent then
-            local arm = em._arm
-            local arms = em._arms
-            if arm then
+        local meta = em and benchFxRef[em]
+        if meta and meta.part and meta.part.Parent then
+            local arm = meta.arm
+            local arms = meta.arms
+            if arm and arms and arms > 0 then
                 local ang = (arm / arms) * math.pi * 2 + t * 0.1
                 local r = 90
-                em._part.CFrame = CFrame.new(pos + Vector3.new(math.cos(ang)*r, 50, math.sin(ang)*r))
+                meta.part.CFrame = CFrame.new(pos + Vector3.new(math.cos(ang)*r, 50, math.sin(ang)*r))
                 em.Rate = 60 * math.clamp(Config.galaxySky.density or 1, 0.3, 3)
-            elseif em._offset then
-                em._part.CFrame = CFrame.new(pos + em._offset)
+            elseif meta.offset then
+                meta.part.CFrame = CFrame.new(pos + meta.offset)
                 em.Rate = 3
             end
         end
@@ -13232,7 +13258,6 @@ local function buildUnderwater()
         LightEmission = 0.6,
         RotSpeed = NumberRange.new(-30, 30),
     }, bubblePart)
-    bubblePart._emitter = nil
     extraSkyEmitters[#extraSkyEmitters+1] = bubblePart
     -- lighting
     pcall(function()
@@ -14688,7 +14713,6 @@ local function buildBlizzard()
         EmissionDirection = Enum.NormalId.Bottom,
     }, part)
     extraWeatherEmitters[#extraWeatherEmitters+1] = part
-    part._emitter = em
     pcall(function()
         Lighting.FogColor = Color3.fromRGB(200, 210, 230)
         Lighting.FogEnd = 60
@@ -14727,7 +14751,6 @@ local function buildSandstorm()
         EmissionDirection = Enum.NormalId.Bottom,
     }, part)
     extraWeatherEmitters[#extraWeatherEmitters+1] = part
-    part._emitter = em
     pcall(function()
         Lighting.FogColor = Color3.fromRGB(200, 170, 120)
         Lighting.FogEnd = 50
@@ -14767,7 +14790,6 @@ local function buildCherryBlossom()
         EmissionDirection = Enum.NormalId.Top,
     }, part)
     extraWeatherEmitters[#extraWeatherEmitters+1] = part
-    part._emitter = em
     pcall(function()
         Lighting.Ambient = Color3.fromRGB(200, 180, 190)
         Lighting.OutdoorAmbient = Color3.fromRGB(230, 200, 210)
@@ -14807,7 +14829,6 @@ local function buildLeaves()
         EmissionDirection = Enum.NormalId.Top,
     }, part)
     extraWeatherEmitters[#extraWeatherEmitters+1] = part
-    part._emitter = em
     pcall(function()
         Lighting.Ambient = Color3.fromRGB(160, 130, 90)
         Lighting.OutdoorAmbient = Color3.fromRGB(190, 160, 120)
@@ -30238,7 +30259,6 @@ updateExpansion=function(dt)
 end
     print("Expansion 15 loaded: 150 elite presets")
 end
-end
 
 function initExpansion16()
 --// ============================================================
@@ -33161,7 +33181,7 @@ if pages then
     if pages.aura then auraKidCount = #pages.aura:GetChildren() end
     if pages.render then renderKidCount = #pages.render:GetChildren() end
 end
-print("BENCH v3.5 self-check: AURA UI=" .. auraKidCount .. " | RENDER UI=" .. renderKidCount
+print("BENCH v3.6 self-check: AURA UI=" .. auraKidCount .. " | RENDER UI=" .. renderKidCount
     .. " | expansion errors=" .. tostring(#expansionErrors))
 if #expansionErrors > 0 then
     print("BENCH EXPANSION ERRORS (" .. tostring(#expansionErrors) .. "):")
@@ -33171,7 +33191,7 @@ end
 -- scripts) can assert the build is complete without scraping the console
 _G.BenchSelfCheck = {
     aura = auraKidCount, render = renderKidCount, errors = #expansionErrors,
-    errorList = expansionErrors, version = "3.5",
+    errorList = expansionErrors, version = "3.6",
 }
 -- if an expansion aborted halfway, rebuild the AURA page on demand so it is never blank
 if auraKidCount < 10 and pages and pages.aura then
@@ -33215,9 +33235,15 @@ if pages and pages.aura then
     local abs = p.AbsoluteSize
     local canvas = p.CanvasSize
     local kids = #p:GetChildren()
-    local firstKid = p:GetChildren()[1]
+    -- The first child is the UIPadding, which is not a GuiObject and has no
+    -- AbsoluteSize. Pick the first child that can actually report a size, or
+    -- the diagnostic itself hard-errors and takes the rest of the build down.
+    local firstKid = nil
+    for _, kid in ipairs(p:GetChildren()) do
+        if kid:IsA("GuiObject") then firstKid = kid break end
+    end
     local firstAbs = firstKid and firstKid.AbsoluteSize or nil
-    print("BENCH v3.5 layout: AURA kids=" .. tostring(kids)
+    print("BENCH v3.6 layout: AURA kids=" .. tostring(kids)
         .. " pageAbs=" .. tostring(abs and (math.floor(abs.X) .. "x" .. math.floor(abs.Y)))
         .. " canvasY=" .. tostring(canvas and canvas.Y and canvas.Y.Offset)
         .. " firstKidAbs="

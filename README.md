@@ -1,4 +1,4 @@
-# BENCH UI v3.2 — Roblox Lua Script (Lua 5.1)
+# BENCH UI v3.6 — Roblox Lua Script (Lua 5.1)
 
 Single-file Roblox executor UI (`bench_ui.lua`) with 17 feature expansions, ~33k lines of real code, plus an obfuscated build (`bench_ui_obf.lua`, XOR + base64 loader).
 
@@ -6,7 +6,7 @@ Single-file Roblox executor UI (`bench_ui.lua`) with 17 feature expansions, ~33k
 
 | File | Lines | Description |
 |------|-------|-------------|
-| `bench_ui.lua` | ~32,960 | Main source. All features, UI tabs, catalogs, renderers. |
+| `bench_ui.lua` | ~33,250 | Main source. All features, UI tabs, catalogs, renderers. |
 | `bench_ui_obf.lua` | generated | Obfuscated build (XOR + base64 loader). |
 
 ## Requirements
@@ -46,16 +46,86 @@ Single-file Roblox executor UI (`bench_ui.lua`) with 17 feature expansions, ~33k
 16. **GIANT AURA RNG** (36 premium auras: multi-ring/halo/ground-rune/beams/spikes/particles from attached videos), **Saturn Orb V2** (tilted glowing ring orb above head), **Weather Shader V2** (rain wet-gloss puddles + snow accumulation), **Minecraft Fog V2** (animated layered volumetric-style fog).
 17. **GIANT AURA RNG V2** (50 premium auras, video-accurate **segmented hollow rings** + umbrella halo with rim/ribs/cone + rotating ground runes + vertical beams + light pillar, 444 parts), **Saturn Orb V3** (hollow swirled bands + white core + orbiting sparks, 273 parts), **Sky Planet** (giant white-core vortex/ringed planet in the sky like video 1, 435 parts), **Rain Ultra** (90 real falling streaks + ground splash, direction/color aware), **Weather Shader V3** (20 reflective wet puddles + 14 snow patches + sparkles), **Minecraft Fog V3** (near-white whiteout, 4 animated layers, drives Lighting fog each frame).
 
-## Verify you are running v3.2 (not the old 16k file)
+## Verify you are running v3.6 (not an old build)
 
-The old ~15k-line build has an **empty AURA tab** and its RENDER tab stops at `ORBIT FX`; that is the old file, not this one. v3.2 shows:
+The old ~15k-line build has an **empty AURA tab** and its RENDER tab stops at `ORBIT FX`; that is the old file, not this one. v3.6 shows:
 
-- Header subtitle ends with `· v3.2` and INFO says `v3.2 · 33k lines · 17 expansions`.
-- Executor console prints `BENCH v3.2 self-check: AURA UI=122 | RENDER UI=206` and `Expansion 17 loaded: ...`.
+- Header subtitle ends with `· v3.6` and INFO says `v3.6 · 33k lines · 17 expansions`.
+- Executor console prints `BENCH v3.6 self-check: AURA UI=125 | RENDER UI=206` and `Expansion 17 loaded: ...`.
 - AURA tab contains `GIANT AURA RNG V2`, `SATURN ORB V3`, `SKY PLANET`; RENDER contains `RAIN ULTRA` and `MINECRAFT FOG V3`.
 - On load the giant pink aura, angel wings, sky planet, rain streaks and fog are ON by default.
 
-If the AURA tab is still empty, delete the old downloaded file and re-copy the raw `bench_ui.lua` from `master` (add `?v=3.2` to the URL to bust CDN cache).
+If the AURA tab is still empty, delete the old downloaded file and re-copy the raw `bench_ui.lua` from `master` (add `?v=37` to the URL to bust CDN cache).
+
+### v3.6 — the crash that only happened in the real engine
+
+v3.5 made the chunk survive its own initialiser. It still went blank in game,
+and the reason is much nastier: **the script was writing to Instance members
+that do not exist.**
+
+```lua
+frame.Stroke = UDim.new(0, 1)   -- there is no Frame.Stroke
+emitter._part  = torso           -- there is no ParticleEmitter._part
+```
+
+Local mocks accept anything, so every test passed. Real Roblox raises
+`Stroke is not a valid member of Frame` and **kills the chunk on the spot**.
+The offending line was in `createEsp`, which runs *after* the panel and tabs are
+built and *before* `benchRunExpansions()`. That is precisely the reported
+symptom: panel fine, tabs fine, AURA empty, no rain, no aura, nothing.
+
+Two separate crash sites, both fatal:
+
+| line | write | why it killed the chunk |
+|---|---|---|
+| `createEsp` | `line.Stroke = ...` | `Frame` has no `Stroke` |
+| layout diagnostic | `firstKid.AbsoluteSize` | first child is a `UIPadding`, not a `GuiObject` |
+
+Plus 15 more latent ones, all of the same shape: `emitter._part`,
+`emitter._offset`, `emitter._torso`, `emitter._arm(s)`, `part._emitter`,
+`bubblePart._emitter`. None of those members exist on a `ParticleEmitter` or a
+`BasePart`; they were being used as if instances were ordinary Lua tables.
+
+Fixes:
+
+1. Per-line stroke objects live in a side table (`espCache[p].lineStrokes`).
+2. Per-effect bookkeeping lives in `benchFxRef`, a weak-keyed table, reached
+   through `fxMeta(inst)`. Instances stay untouched, as the engine requires.
+3. The dead `_emitter` assignments were deleted outright — nothing read them.
+4. The layout diagnostic picks the first child that is actually a `GuiObject`.
+
+The important part is the test that catches this class of bug. `tests/run_strict.lua`
+now runs `bench_ui.lua` against a mock that **rejects any read or write that
+Roblox would reject**, using `tests/api_dump_props.lua` generated from Roblox's
+official API dump (963 classes, inherited members resolved through the
+superclass chain, read-only/`NotScriptable` flags included):
+
+```bash
+python3 tools/gen_api_props.py apidump.json > tests/api_dump_props.lua
+luajit tests/run_strict.lua bench_ui.lua
+```
+
+Against the v3.5 build that test reports seven violations and exits non-zero:
+
+```
+STRICT: Frame.Stroke (no such member)      @ bench_ui.lua:4379
+STRICT: ParticleEmitter._part (no such member)   @ bench_ui.lua:11644
+...
+RESULT: FAIL
+```
+
+Against v3.6 it reports `STRICT FAIL COUNT: 0` and `RESULT: CLEAN`.
+`tests/_neg_control.lua` guards the guard: it asserts the checker still
+catches a bad write, so a silently-disabled strict mode cannot pass.
+
+Verify in game — the console must print exactly:
+
+```
+BENCH v3.6 self-check: AURA UI=125 | RENDER UI=206 | expansion errors=0
+BENCH v3.6 layout: AURA kids=125 ...
+```
+
+If you see `v3.5` there, the old file is still cached; the URL needs `?v=37`.
 
 ### v3.5 — the initialiser that took everything down with it
 
@@ -272,12 +342,24 @@ luajit tests/run_studio.lua    # modules, PNG bytes, near-plane clip, meshes, R6
 
 ```bash
 luac -p bench_ui.lua
-luajit tests/run_strict.lua bench_ui.lua  # chunk ok, 500 frames, 468 buttons clicked, 0 errors
+luajit tests/run_all.lua                  # runs every suite below and prints one verdict
+
+luajit tests/run_strict.lua bench_ui.lua  # API-dump mock: 0 invalid member reads/writes
+luajit tests/_neg_control.lua             # negative control: the strict checker still bites
 luajit tests/run_ui_check.lua             # 26/26 UI sections OK, 7 tabs
-luajit tests/run_obf.lua                  # obfuscated build: chunk ok, frames ok
+luajit tests/run_obf.lua                  # obfuscated build: chunk ok, frames ok, 8 pages / 471 buttons
+luajit tests/verify_obf.lua bench_ui.lua bench_ui_obf.lua   # decoded obf payload == source, byte for byte
 luajit tests/run_tab_sim.lua              # click all 7 tabs -> AURA 8/8, RENDER 9/9, COSMETIC 3/3 reachable
 luajit tests/run_visual_objs.lua          # prove FX instances + geometry: aura 444 parts (384 blocks), orb 273, sky planet 435, 90 rain streaks, 20 puddles, 14 snow patches, 4 fog layers
 luajit tests/run_studio.lua               # software-rendered proof: sandbox bench_ui.lua, 1411 parts, all render paths paint pixels
+```
+
+`tests/api_dump_props.lua` is generated from Roblox's official API dump and is
+the authority for what a script may touch. Regenerate it when Roblox's API
+moves:
+
+```bash
+python3 tools/gen_api_props.py apidump.json > tests/api_dump_props.lua
 ```
 
 All 17 `initExpansionN()` calls return `true` with no errors under the mock runtime.
@@ -289,5 +371,5 @@ For immediate visual proof these are **enabled by default** on first load: giant
 ## Notes
 
 - All features are visual-only and designed for Roblox executors; real rendering must be verified in-game.
-- Obfuscated build regenerated from source with `obf.py` (XOR + base64).
+- Obfuscated build regenerated from source with `tools/obfuscate.py` (XOR + base64); `tests/verify_obf.lua` proves the payload decodes back to `bench_ui.lua` byte for byte.
 - Lua 5.1 syntax verified: no `continue`, no compound assignment, no function exceeds 200 locals.
