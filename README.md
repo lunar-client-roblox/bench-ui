@@ -1,4 +1,4 @@
-# BENCH UI v3.6 — Roblox Lua Script (Lua 5.1)
+# BENCH UI v3.7 — Roblox Lua Script (Lua 5.1)
 
 Single-file Roblox executor UI (`bench_ui.lua`) with 17 feature expansions, ~33k lines of real code, plus an obfuscated build (`bench_ui_obf.lua`, XOR + base64 loader).
 
@@ -46,16 +46,24 @@ Single-file Roblox executor UI (`bench_ui.lua`) with 17 feature expansions, ~33k
 16. **GIANT AURA RNG** (36 premium auras: multi-ring/halo/ground-rune/beams/spikes/particles from attached videos), **Saturn Orb V2** (tilted glowing ring orb above head), **Weather Shader V2** (rain wet-gloss puddles + snow accumulation), **Minecraft Fog V2** (animated layered volumetric-style fog).
 17. **GIANT AURA RNG V2** (50 premium auras, video-accurate **segmented hollow rings** + umbrella halo with rim/ribs/cone + rotating ground runes + vertical beams + light pillar, 444 parts), **Saturn Orb V3** (hollow swirled bands + white core + orbiting sparks, 273 parts), **Sky Planet** (giant white-core vortex/ringed planet in the sky like video 1, 435 parts), **Rain Ultra** (90 real falling streaks + ground splash, direction/color aware), **Weather Shader V3** (20 reflective wet puddles + 14 snow patches + sparkles), **Minecraft Fog V3** (near-white whiteout, 4 animated layers, drives Lighting fog each frame).
 
-## Verify you are running v3.6 (not an old build)
+## Verify you are running v3.7 (not an old build)
 
-The old ~15k-line build has an **empty AURA tab** and its RENDER tab stops at `ORBIT FX`; that is the old file, not this one. v3.6 shows:
+The old ~15k-line build has an **empty AURA tab** and its RENDER tab stops at `ORBIT FX`; that is the old file, not this one. v3.7 shows:
 
-- Header subtitle ends with `· v3.6` and INFO says `v3.6 · 33k lines · 17 expansions`.
-- Executor console prints `BENCH v3.6 self-check: AURA UI=125 | RENDER UI=206` and `Expansion 17 loaded: ...`.
+- Header subtitle ends with `· v3.7` and INFO says `v3.7 · 33k lines · 17 expansions`.
+- Executor console prints `BENCH v3.7 self-check: AURA UI=125 | RENDER UI=206` and `Expansion 17 loaded: ...`.
 - AURA tab contains `GIANT AURA RNG V2`, `SATURN ORB V3`, `SKY PLANET`; RENDER contains `RAIN ULTRA` and `MINECRAFT FOG V3`.
 - On load the giant pink aura, angel wings, sky planet, rain streaks and fog are ON by default.
 
-If the AURA tab is still empty, delete the old downloaded file and re-copy the raw `bench_ui.lua` from `master` (add `?v=37` to the URL to bust CDN cache).
+If the AURA tab is still empty, delete the old downloaded file and re-copy the raw `bench_ui.lua` from `master` (add `?v=38` to the URL to bust CDN cache).
+
+### v3.7 — the layout diagnostic can finally see the canvas
+
+v3.6 proved the build was clean but its own diagnostic still printed
+`canvasY=0`, which reads like an empty scroll area. With `AutomaticCanvasSize`
+the computed extent lives in `AbsoluteCanvasSize` and `CanvasSize` stays 0x0,
+so the line now reports both. Console output is the only evidence available
+from a phone, so a diagnostic that lies is worse than none.
 
 ### v3.6 — the crash that only happened in the real engine
 
@@ -114,18 +122,18 @@ STRICT: ParticleEmitter._part (no such member)   @ bench_ui.lua:11644
 RESULT: FAIL
 ```
 
-Against v3.6 it reports `STRICT FAIL COUNT: 0` and `RESULT: CLEAN`.
+Against the current build it reports `STRICT FAIL COUNT: 0` and `RESULT: CLEAN`.
 `tests/_neg_control.lua` guards the guard: it asserts the checker still
 catches a bad write, so a silently-disabled strict mode cannot pass.
 
 Verify in game — the console must print exactly:
 
 ```
-BENCH v3.6 self-check: AURA UI=125 | RENDER UI=206 | expansion errors=0
-BENCH v3.6 layout: AURA kids=125 ...
+BENCH v3.7 self-check: AURA UI=125 | RENDER UI=206 | expansion errors=0
+BENCH v3.7 layout: AURA kids=125 ...
 ```
 
-If you see `v3.5` there, the old file is still cached; the URL needs `?v=37`.
+If you see `v3.6` there, the old file is still cached; the URL needs `?v=38`.
 
 ### v3.5 — the initialiser that took everything down with it
 

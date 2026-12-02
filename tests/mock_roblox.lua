@@ -779,6 +779,13 @@ function M.make(class, props, parent)
             rawget(inst, "_props")[k] = v
         end
     end
+    -- A ScrollingFrame always reports its resolved canvas/window size; with
+    -- AutomaticCanvasSize the computed extent lives here, not in CanvasSize.
+    if class == "ScrollingFrame" then
+        local p = rawget(inst, "_props")
+        if p.AbsoluteCanvasSize == nil then p.AbsoluteCanvasSize = V2.new(0, 0) end
+        if p.AbsoluteWindowSize == nil then p.AbsoluteWindowSize = V2.new(0, 0) end
+    end
     -- A Sound always has a TimeLength (0 until the asset loads) and a
     -- TimePosition; code that compares them would otherwise index nil.
     if class == "Sound" then

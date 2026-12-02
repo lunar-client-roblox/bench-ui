@@ -1059,7 +1059,7 @@ local subtitle = new("TextLabel", {
     TextSize = 10,
     TextColor3 = Theme.muted,
     TextXAlignment = Enum.TextXAlignment.Left,
-    Text = "aim · esp · sky · cosmetic · music · v3.6",
+    Text = "aim · esp · sky · cosmetic · music · v3.7",
     ZIndex = 23,
 }, header)
 tint(subtitle, "TextColor3", "muted")
@@ -1937,7 +1937,7 @@ addOrder(pages.info, new("TextLabel", {
     TextSize = 17,
     TextColor3 = Theme.text,
     TextXAlignment = Enum.TextXAlignment.Left,
-    Text = "BENCH v3.6",
+    Text = "BENCH v3.7",
 }, pages.info))
 
 note(pages.info,
@@ -1958,7 +1958,7 @@ buttonRow(pages.info, "UNLOAD", Color3.fromRGB(58, 26, 30), function()
     end
 end)
 
-note(pages.info, "v3.6 · 33k lines · 17 expansions · AURA + weather + FX · no key", 16)
+note(pages.info, "v3.7 · 33k lines · 17 expansions · AURA + weather + FX · no key", 16)
 
 --// COMBAT page
 section(pages.combat, "aimbot")
@@ -10191,7 +10191,7 @@ end
 --// extra features and configs
 -- Added for 10k+ line milestone
 local MILESTONE = true
-print("Bench UI v3.6: 33k+ lines, 17 expansions, AURA UI + weather + FX (milestone=" .. tostring(MILESTONE) .. ")")
+print("Bench UI v3.7: 33k+ lines, 17 expansions, AURA UI + weather + FX (milestone=" .. tostring(MILESTONE) .. ")")
 
 -- Extra config fields
 Config.misc.moonPhase = 0
@@ -33181,7 +33181,7 @@ if pages then
     if pages.aura then auraKidCount = #pages.aura:GetChildren() end
     if pages.render then renderKidCount = #pages.render:GetChildren() end
 end
-print("BENCH v3.6 self-check: AURA UI=" .. auraKidCount .. " | RENDER UI=" .. renderKidCount
+print("BENCH v3.7 self-check: AURA UI=" .. auraKidCount .. " | RENDER UI=" .. renderKidCount
     .. " | expansion errors=" .. tostring(#expansionErrors))
 if #expansionErrors > 0 then
     print("BENCH EXPANSION ERRORS (" .. tostring(#expansionErrors) .. "):")
@@ -33191,7 +33191,7 @@ end
 -- scripts) can assert the build is complete without scraping the console
 _G.BenchSelfCheck = {
     aura = auraKidCount, render = renderKidCount, errors = #expansionErrors,
-    errorList = expansionErrors, version = "3.6",
+    errorList = expansionErrors, version = "3.7",
 }
 -- if an expansion aborted halfway, rebuild the AURA page on demand so it is never blank
 if auraKidCount < 10 and pages and pages.aura then
@@ -33234,6 +33234,10 @@ if pages and pages.aura then
     local p = pages.aura
     local abs = p.AbsoluteSize
     local canvas = p.CanvasSize
+    -- With AutomaticCanvasSize set, the computed height lives in
+    -- AbsoluteCanvasSize; CanvasSize stays 0x0, so reporting it alone would
+    -- claim the scroll area is empty when it is not.
+    local absCanvas = p.AbsoluteCanvasSize
     local kids = #p:GetChildren()
     -- The first child is the UIPadding, which is not a GuiObject and has no
     -- AbsoluteSize. Pick the first child that can actually report a size, or
@@ -33243,9 +33247,10 @@ if pages and pages.aura then
         if kid:IsA("GuiObject") then firstKid = kid break end
     end
     local firstAbs = firstKid and firstKid.AbsoluteSize or nil
-    print("BENCH v3.6 layout: AURA kids=" .. tostring(kids)
+    print("BENCH v3.7 layout: AURA kids=" .. tostring(kids)
         .. " pageAbs=" .. tostring(abs and (math.floor(abs.X) .. "x" .. math.floor(abs.Y)))
         .. " canvasY=" .. tostring(canvas and canvas.Y and canvas.Y.Offset)
+        .. " autoCanvasY=" .. tostring(absCanvas and math.floor(absCanvas.Y))
         .. " firstKidAbs="
         .. tostring(firstAbs and (math.floor(firstAbs.X) .. "x" .. math.floor(firstAbs.Y)))
         .. " visible=" .. tostring(p.Visible))
@@ -33254,6 +33259,7 @@ if pages and pages.aura then
         pageW = abs and abs.X or 0,
         pageH = abs and abs.Y or 0,
         canvasH = canvas and canvas.Y and canvas.Y.Offset or 0,
+        autoCanvasH = absCanvas and absCanvas.Y or 0,
         firstKidH = firstAbs and firstAbs.Y or 0,
     }
 end
