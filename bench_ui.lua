@@ -33250,8 +33250,12 @@ function _G.BenchDumpAuraLayout(when)
     local canvas = p.CanvasSize
     -- With AutomaticCanvasSize set, the computed height lives in
     -- AbsoluteCanvasSize; CanvasSize stays 0x0, so reporting it alone would
-    -- claim the scroll area is empty when it is not.
-    local absCanvas = p.AbsoluteCanvasSize
+    -- claim the scroll area is empty when it is not. Reading a member a class
+    -- does not have is fatal in the real engine, so ask before touching it.
+    local absCanvas = nil
+    if p:IsA("ScrollingFrame") then
+        absCanvas = p.AbsoluteCanvasSize
+    end
     local kids = #p:GetChildren()
     -- The first child is the UIPadding, which is not a GuiObject and has no
     -- AbsoluteSize. Pick the first child that can actually report a size, or
